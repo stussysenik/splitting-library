@@ -1,0 +1,10 @@
+{
+  "name": "splitting-library",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --cwd apps/web dev"
+  }
+}

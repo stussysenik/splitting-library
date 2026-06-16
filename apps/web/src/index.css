@@ -1,0 +1,58 @@
+:root {
+  --bg-primary: #ffffff;
+  --text-primary: #18181b;
+  --border-color: rgba(0, 0, 0, 0.05);
+  --scroll-thumb: #e4e4e7;
+  --scroll-thumb-hover: #d4d4d8;
+}
+
+.dark {
+  --bg-primary: #050505;
+  --text-primary: #ffffff;
+  --border-color: rgba(255, 255, 255, 0.05);
+  --scroll-thumb: #27272a;
+  --scroll-thumb-hover: #3f3f46;
+}
+
+:root {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+* {
+  border-color: var(--border-color);
+}
+
+::selection {
+  background: rgba(59, 130, 246, 0.3);
+  color: inherit;
+}
+
+/* Custom Scrollbar for better integration */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover);
+}
