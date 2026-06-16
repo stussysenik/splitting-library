@@ -1,15 +1,8 @@
-# core
+# @splitting/core
 
-To install dependencies:
+The core logic for tree manipulation and dimensional splitting.
 
-```bash
-bun install
-```
-
-To run:
-
-```bash
-bun run index.ts
-```
-
-This project was created using `bun init` in bun v1.3.12. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
+## Features
+- Recursive tree structure for layouts
+- Directional splitting (Horizontal/Vertical)
+- Ratio calculations
