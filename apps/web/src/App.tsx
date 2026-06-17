@@ -6,7 +6,9 @@ import { useShortcuts } from './shortcuts/useShortcuts';
 import { useArrowNav } from './surface/useArrowNav';
 import { installFreeFormTracker } from './surface/freeform';
 import { SplittingPanel } from './surface/SplittingPanel';
+import { DeviceBar } from './surface/DeviceBar';
 import { CommandPalette } from './palette/CommandPalette';
+import { TemplatePicker } from './templates/TemplatePicker';
 import { newPanelId } from './lib/ids';
 
 /**
@@ -42,25 +44,27 @@ export const App = () => {
     dispatch({ type: 'splitEqual', id, dir, n });
   const handleSelect = (id: string) => dispatch({ type: 'select', id });
 
+  const { canvasPreset } = state;
+  const portrait = canvasPreset.height > canvasPreset.width;
+
   return (
     <div className="fixed inset-0 bg-main text-main font-sans selection:bg-blue-500/30 overflow-hidden transition-colors duration-500">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(0,0,0,0.02),transparent)] dark:bg-[radial-gradient(circle_at_50%_50%,#1a1a1a,transparent)] opacity-50" />
 
-      {/* Centering frame: equal letterbox margin on wide viewports; collapses to
-          safe-area insets on narrow ones so the surface stays the focal element. */}
       <div
-        className="relative w-full h-full flex items-center justify-center"
+        className="relative w-full h-full flex flex-col items-center justify-center gap-3"
         style={{
           padding:
-            'max(env(safe-area-inset-top), 1rem) max(env(safe-area-inset-right), 1rem) max(env(safe-area-inset-bottom), 1rem) max(env(safe-area-inset-left), 1rem)',
+            'max(env(safe-area-inset-top), 1.5rem) max(env(safe-area-inset-right), 1.5rem) max(env(safe-area-inset-bottom), 1.5rem) max(env(safe-area-inset-left), 1.5rem)',
         }}
       >
         <main
           className="relative rounded-3xl overflow-hidden border border-main shadow-2xl dark:shadow-[0_0_100px_-20px_rgba(0,0,0,0.5)] bg-surface p-1.5 transition-all duration-500"
           style={{
-            width: 'min(100%, 1100px)',
-            aspectRatio: '16 / 10',
-            maxHeight: '100%',
+            aspectRatio: `${canvasPreset.width} / ${canvasPreset.height}`,
+            maxWidth: portrait ? 'min(50%, 420px)' : '100%',
+            maxHeight: 'calc(100% - 56px)',
+            width: portrait ? undefined : '100%',
           }}
         >
           <SplittingPanel
@@ -72,9 +76,12 @@ export const App = () => {
             onRatioCommit={commitRatio}
           />
         </main>
+
+        <DeviceBar activePreset={canvasPreset} />
       </div>
 
       <CommandPalette />
+      <TemplatePicker />
     </div>
   );
 };

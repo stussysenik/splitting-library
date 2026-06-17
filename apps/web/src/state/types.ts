@@ -1,11 +1,5 @@
 import type { SplitNode, SplitDirection, PanelElement, SplitPath, NavDir } from 'core';
 
-/**
- * The two orthogonal theming axes (D7 / RD3):
- *  - `mode`   — drafting (CAD / design-artifact, hard corners) ⟷ glossy (rounded, blur)
- *  - `scheme` — light ⟷ dark
- * All four combinations are valid.
- */
 export type Mode = 'drafting' | 'glossy';
 export type ColorScheme = 'light' | 'dark';
 
@@ -14,27 +8,30 @@ export interface ThemeState {
   scheme: ColorScheme;
 }
 
-/**
- * The single application state. This is the one source of truth (design Goal 1):
- * the split tree, which leaf is active, which element is being edited, the theme,
- * and the resize-snapping configuration.
- */
+/** A named device canvas size. Width/height are the reference pixel dimensions the
+ *  frame represents — the canvas letterboxes to these proportions inside the viewport. */
+export interface DevicePreset {
+  id: string;
+  label: string;
+  /** Short label shown in the device bar (e.g. "390w"). */
+  shortLabel: string;
+  width: number;
+  height: number;
+  /** Lucide icon name to render next to the label. */
+  icon: 'smartphone' | 'tablet' | 'monitor';
+}
+
 export interface AppState {
   tree: SplitNode;
   activeId: string;
   editingId: string | null;
   theme: ThemeState;
-  /** Clean fractions resize snaps to (RD4: extensible by the user). */
   snapSet: number[];
   snapEnabled: boolean;
+  canvasPreset: DevicePreset;
+  showTemplatePicker: boolean;
 }
 
-/**
- * The typed action union. Commands are the only writers; they dispatch these and
- * the reducer turns them into `core` calls. Keeping this exhaustive up front
- * (per the no-slicing posture) means later phases wire UI to existing actions
- * rather than reshaping the reducer.
- */
 export type Action =
   | { type: 'split'; id: string; dir: SplitDirection; newId: string }
   | { type: 'splitEqual'; id: string; dir: SplitDirection; n: number }
@@ -58,4 +55,6 @@ export type Action =
   | { type: 'setSnapEnabled'; enabled: boolean }
   | { type: 'setSnapSet'; set: number[] }
   | { type: 'setTree'; tree: SplitNode }
+  | { type: 'setCanvasPreset'; preset: DevicePreset }
+  | { type: 'setShowTemplatePicker'; open: boolean }
   | { type: 'reset' };

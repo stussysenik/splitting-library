@@ -5,6 +5,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "bun run --cwd apps/web dev"
+    "dev": "bun run --cwd apps/web dev",
+    "build": "bun run --cwd apps/web build"
   }
 }

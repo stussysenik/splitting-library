@@ -1,5 +1,7 @@
 import type { Command } from './types';
 import { newPanelId } from '../lib/ids';
+import { DEVICE_PRESETS } from '../surface/devicePresets';
+import { WIREFRAME_TEMPLATES } from '../templates/index';
 
 /**
  * The command registry — the single list every input surface reads from.
@@ -69,4 +71,31 @@ export const commands: Command[] = [
     group: 'Theme',
     run: ({ dispatch }) => dispatch({ type: 'toggleScheme' }),
   },
+
+  // ── Canvas device presets ──────────────────────────────────────────────────
+  ...DEVICE_PRESETS.map((preset) => ({
+    id: `canvas.preset.${preset.id}`,
+    title: `Canvas: ${preset.label} (${preset.width}×${preset.height})`,
+    keywords: ['canvas', 'device', 'size', 'preset', preset.label.toLowerCase(), `${preset.width}`],
+    group: 'Canvas',
+    run: ({ dispatch }: { dispatch: (a: import('../state/types').Action) => void }) =>
+      dispatch({ type: 'setCanvasPreset', preset }),
+  })),
+
+  // ── Wireframe templates ────────────────────────────────────────────────────
+  {
+    id: 'template.open',
+    title: 'Load wireframe template…',
+    keywords: ['template', 'wireframe', 'layout', 'load', 'start'],
+    group: 'Templates',
+    run: ({ dispatch }) => dispatch({ type: 'setShowTemplatePicker', open: true }),
+  },
+  ...WIREFRAME_TEMPLATES.map((tpl) => ({
+    id: `template.load.${tpl.id}`,
+    title: `Template: ${tpl.name}`,
+    keywords: ['template', 'wireframe', 'layout', tpl.name.toLowerCase(), ...tpl.description.toLowerCase().split(/[·\s]+/)],
+    group: 'Templates',
+    run: ({ dispatch }: { dispatch: (a: import('../state/types').Action) => void }) =>
+      dispatch({ type: 'setTree', tree: tpl.makeTree() }),
+  })),
 ];

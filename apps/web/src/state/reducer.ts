@@ -10,11 +10,20 @@ import {
   DEFAULT_SNAP_SET,
   type SplitNode,
 } from 'core';
-import type { AppState, Action } from './types';
+import type { AppState, Action, DevicePreset } from './types';
 
 const ROOT_ID = 'GRID-01';
 
 export const initialTree: SplitNode = { type: 'panel', id: ROOT_ID };
+
+export const DESKTOP_PRESET: DevicePreset = {
+  id: 'desktop',
+  label: 'Desktop',
+  shortLabel: '1440',
+  width: 1440,
+  height: 900,
+  icon: 'monitor',
+};
 
 export const initialState: AppState = {
   tree: initialTree,
@@ -23,6 +32,8 @@ export const initialState: AppState = {
   theme: { mode: 'glossy', scheme: 'light' },
   snapSet: [...DEFAULT_SNAP_SET],
   snapEnabled: true,
+  canvasPreset: DESKTOP_PRESET,
+  showTemplatePicker: false,
 };
 
 /**
@@ -120,6 +131,12 @@ export const reducer = (state: AppState, action: Action): AppState => {
 
     case 'setTree':
       return { ...state, tree: action.tree };
+
+    case 'setCanvasPreset':
+      return { ...state, canvasPreset: action.preset };
+
+    case 'setShowTemplatePicker':
+      return { ...state, showTemplatePicker: action.open };
 
     case 'reset':
       return initialState;
