@@ -74,10 +74,11 @@ export const App = () => {
             onSplit={handleSplit}
             onSplitEqual={handleSplitEqual}
             onRatioCommit={commitRatio}
+            accent={state.theme.accent}
           />
         </main>
 
-        <DeviceBar activePreset={canvasPreset} />
+        <DeviceBar activePreset={canvasPreset} accent={state.theme.accent} />
       </div>
 
       <CommandPalette />

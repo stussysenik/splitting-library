@@ -2,10 +2,12 @@ import type { SplitNode, SplitDirection, PanelElement, SplitPath, NavDir } from 
 
 export type Mode = 'drafting' | 'glossy';
 export type ColorScheme = 'light' | 'dark';
+export type AccentColor = 'blue' | 'violet' | 'emerald' | 'rose' | 'amber' | 'cyan';
 
 export interface ThemeState {
   mode: Mode;
   scheme: ColorScheme;
+  accent: AccentColor;
 }
 
 /** A named device canvas size. Width/height are the reference pixel dimensions the
@@ -52,6 +54,7 @@ export type Action =
   | { type: 'toggleMode' }
   | { type: 'setScheme'; scheme: ColorScheme }
   | { type: 'toggleScheme' }
+  | { type: 'setAccent'; accent: AccentColor }
   | { type: 'setSnapEnabled'; enabled: boolean }
   | { type: 'setSnapSet'; set: number[] }
   | { type: 'setTree'; tree: SplitNode }

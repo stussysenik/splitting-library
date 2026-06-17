@@ -1,10 +1,13 @@
 import { useState, useRef, useEffect } from 'react';
 import { Smartphone, Tablet, Monitor, LayoutTemplate, Settings2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { DevicePreset } from '../state/types';
+import type { DevicePreset, AccentColor } from '../state/types';
 import { dispatch } from '../state/store';
 import { DEVICE_PRESETS } from './devicePresets';
+import { ACCENT_MAP } from '../theme/accentConfig';
 import { cn } from '../lib/cn';
+
+const ACCENT_COLORS: AccentColor[] = ['blue', 'violet', 'emerald', 'rose', 'amber', 'cyan'];
 
 const ICONS = {
   smartphone: Smartphone,
@@ -14,6 +17,7 @@ const ICONS = {
 
 interface Props {
   activePreset: DevicePreset;
+  accent: AccentColor;
 }
 
 const CustomForm = ({ onClose }: { onClose: () => void }) => {
@@ -79,7 +83,7 @@ const CustomForm = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-export const DeviceBar = ({ activePreset }: Props) => {
+export const DeviceBar = ({ activePreset, accent }: Props) => {
   const [showCustom, setShowCustom] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
 
@@ -150,6 +154,28 @@ export const DeviceBar = ({ activePreset }: Props) => {
         <LayoutTemplate size={12} />
         <span>Templates</span>
       </motion.button>
+
+      {/* Separator */}
+      <div className="w-px h-5 bg-zinc-200 dark:bg-zinc-800" />
+
+      {/* Accent color swatches */}
+      <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100/80 dark:bg-zinc-900/80 backdrop-blur border border-zinc-200/60 dark:border-zinc-800/60">
+        {ACCENT_COLORS.map((color) => (
+          <motion.button
+            key={color}
+            whileTap={{ scale: 0.88 }}
+            onClick={() => dispatch({ type: 'setAccent', accent: color })}
+            title={`Accent: ${color}`}
+            className={cn(
+              'w-5 h-5 rounded-full transition-all',
+              ACCENT_MAP[color].swatch,
+              accent === color
+                ? 'ring-2 ring-offset-1 ring-offset-white dark:ring-offset-zinc-900 ring-zinc-900/30 dark:ring-white/30 scale-110'
+                : 'opacity-50 hover:opacity-100 hover:scale-110'
+            )}
+          />
+        ))}
+      </div>
 
       {/* Custom size popover */}
       <AnimatePresence>

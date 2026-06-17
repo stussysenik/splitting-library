@@ -29,7 +29,7 @@ export const initialState: AppState = {
   tree: initialTree,
   activeId: ROOT_ID,
   editingId: null,
-  theme: { mode: 'glossy', scheme: 'light' },
+  theme: { mode: 'glossy', scheme: 'light', accent: 'blue' },
   snapSet: [...DEFAULT_SNAP_SET],
   snapEnabled: true,
   canvasPreset: DESKTOP_PRESET,
@@ -122,6 +122,9 @@ export const reducer = (state: AppState, action: Action): AppState => {
           scheme: state.theme.scheme === 'light' ? 'dark' : 'light',
         },
       };
+
+    case 'setAccent':
+      return { ...state, theme: { ...state.theme, accent: action.accent } };
 
     case 'setSnapEnabled':
       return { ...state, snapEnabled: action.enabled };
