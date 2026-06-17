@@ -1,7 +1,55 @@
+/**
+ * core — the pure, immutable recursive split-tree.
+ *
+ * Teaching note (architecture): this module is the single source of truth for
+ * *layout structure*. It is deliberately framework-free and side-effect-free —
+ * every function takes a tree and returns a new tree. That purity is what makes
+ * the tree trivially testable (`bun test`), serializable to JSON, and
+ * deterministically exportable to code. The UI (React/RxJS) and the export
+ * emitters are all just *readers* of the shape defined here.
+ */
+
 export type SplitDirection = 'horizontal' | 'vertical';
 
+/**
+ * The primitive element kinds a leaf panel can hold. Beyond plain `text`, these
+ * are low-fidelity wireframe placeholders. (RD5 — full set ships in v1.)
+ */
+export type ElementKind = 'text' | 'button' | 'box' | 'divider' | 'input' | 'image';
+
+/** Position is panel-relative, expressed as a percentage (0–100) of the panel. */
+export interface ElementPos {
+  x: number;
+  y: number;
+}
+
+/** Size is concrete in CSS pixels so it survives untouched to code export. */
+export interface ElementSize {
+  w: number;
+  h: number;
+}
+
+/**
+ * A single positioned element inside a leaf panel. Spacing/sizing are stored as
+ * concrete numbers (percent for position, px for size) precisely so that export
+ * never has to re-derive "vibes" into values — the values are already exact.
+ */
+export interface PanelElement {
+  id: string;
+  kind: ElementKind;
+  /** Top-left position, panel-relative percent. */
+  pos: ElementPos;
+  /** Box size in px. */
+  size: ElementSize;
+  /** Text payload for `text` / `button` / `input` placeholder label. */
+  text?: string;
+}
+
+/** Ordered list of elements owned by a leaf panel. */
+export type PanelContent = PanelElement[];
+
 export type SplitNode =
-  | { type: 'panel'; id: string; content?: any }
+  | { type: 'panel'; id: string; content?: PanelContent }
   | {
       type: 'split';
       direction: SplitDirection;
@@ -9,6 +57,13 @@ export type SplitNode =
       second: SplitNode;
       ratio: number;
     };
+
+/** Narrowed alias for the panel (leaf) variant. */
+export type PanelNode = Extract<SplitNode, { type: 'panel' }>;
+
+// ---------------------------------------------------------------------------
+// Tree algebra
+// ---------------------------------------------------------------------------
 
 export const split = (
   node: SplitNode,
@@ -36,6 +91,48 @@ export const split = (
   };
 };
 
+/**
+ * Parametric N-way equal split (preset "in halves / thirds / quarters").
+ *
+ * The binary split-tree can only nest two children, so we build a right-leaning
+ * chain whose *ratios* make every leaf the same absolute size: the first leaf
+ * takes `1/n`, and the remaining `(n-1)/n` slice is recursively split into
+ * `n-1` equal regions (so the next ratio is `1/(n-1)`, and so on). The original
+ * panel becomes the first leaf (keeping its content); new empty panels fill the
+ * rest. `makeId(i)` names the i-th new panel (default deterministic for tests).
+ */
+export const splitEqual = (
+  node: SplitNode,
+  targetId: string,
+  direction: SplitDirection,
+  n: number,
+  makeId: (i: number) => string = (i) => `${targetId}-${i}`
+): SplitNode => {
+  if (n < 2) return node;
+
+  const build = (firstLeaf: SplitNode, remaining: number, idx: number): SplitNode => {
+    if (remaining < 2) return firstLeaf;
+    const newPanel: SplitNode = { type: 'panel', id: makeId(idx) };
+    return {
+      type: 'split',
+      direction,
+      ratio: 1 / remaining,
+      first: firstLeaf,
+      second: build(newPanel, remaining - 1, idx + 1),
+    };
+  };
+
+  if (node.type === 'panel') {
+    return node.id === targetId ? build(node, n, 1) : node;
+  }
+
+  return {
+    ...node,
+    first: splitEqual(node.first, targetId, direction, n, makeId),
+    second: splitEqual(node.second, targetId, direction, n, makeId),
+  };
+};
+
 export const updateRatio = (
   node: SplitNode,
   firstId: string,
@@ -44,12 +141,129 @@ export const updateRatio = (
 ): SplitNode => {
   if (node.type === 'panel') return node;
 
-  // This is a simplified version; in a real tree, we'd need to identify the exact split
-  // but for a viral hits, we'll keep the logic lean.
+  const matches =
+    node.first.type === 'panel' &&
+    node.first.id === firstId &&
+    node.second.type === 'panel' &&
+    node.second.id === secondId;
+
   return {
     ...node,
     first: updateRatio(node.first, firstId, secondId, ratio),
     second: updateRatio(node.second, firstId, secondId, ratio),
-    ratio: (node.first.type === 'panel' && node.first.id === firstId) ? ratio : node.ratio
+    ratio: matches ? ratio : node.ratio,
   };
+};
+
+// ---------------------------------------------------------------------------
+// Ratio quantization (D4 / RD4)
+// ---------------------------------------------------------------------------
+
+/**
+ * Clean fractions a resize snaps to. Beyond simple fractions this includes the
+ * golden ratio (0.382 / 0.618) and its complements — ratios designers reach for
+ * (RD4). Kept sorted ascending for readability; order does not affect snapping.
+ */
+export const DEFAULT_SNAP_SET: readonly number[] = [
+  1 / 5, // 0.2
+  1 / 4, // 0.25
+  1 / 3, // 0.333…
+  0.382, // golden minor
+  2 / 5, // 0.4
+  1 / 2, // 0.5
+  3 / 5, // 0.6
+  0.618, // golden major
+  2 / 3, // 0.666…
+  3 / 4, // 0.75
+  4 / 5, // 0.8
+];
+
+export const DEFAULT_SNAP_TOLERANCE = 0.04;
+
+/**
+ * Snap `ratio` to the nearest value in `set` within `tol`; otherwise return it
+ * unchanged. Snapping lives at the interaction edge — core stores whatever exact
+ * value it is handed — but it is implemented here so the rule is testable and
+ * shared. The free-form modifier is honored by the caller simply not calling it.
+ */
+export const snapRatio = (
+  ratio: number,
+  set: readonly number[] = DEFAULT_SNAP_SET,
+  tol: number = DEFAULT_SNAP_TOLERANCE
+): number => {
+  let best = ratio;
+  let bestDist = tol;
+  for (const f of set) {
+    const d = Math.abs(ratio - f);
+    if (d <= bestDist) {
+      bestDist = d;
+      best = f;
+    }
+  }
+  return best;
+};
+
+// ---------------------------------------------------------------------------
+// Panel content helpers (pure / immutable)
+// ---------------------------------------------------------------------------
+
+/** Apply `fn` to the leaf panel with `panelId`, returning a new tree. */
+const mapPanel = (
+  node: SplitNode,
+  panelId: string,
+  fn: (panel: PanelNode) => PanelNode
+): SplitNode => {
+  if (node.type === 'panel') {
+    return node.id === panelId ? fn(node) : node;
+  }
+  return {
+    ...node,
+    first: mapPanel(node.first, panelId, fn),
+    second: mapPanel(node.second, panelId, fn),
+  };
+};
+
+/** Locate a leaf panel by id (read-only); returns null if absent. */
+export const findPanel = (node: SplitNode, panelId: string): PanelNode | null => {
+  if (node.type === 'panel') return node.id === panelId ? node : null;
+  return findPanel(node.first, panelId) ?? findPanel(node.second, panelId);
+};
+
+export const addElement = (
+  node: SplitNode,
+  panelId: string,
+  element: PanelElement
+): SplitNode =>
+  mapPanel(node, panelId, (p) => ({
+    ...p,
+    content: [...(p.content ?? []), element],
+  }));
+
+export const updateElement = (
+  node: SplitNode,
+  panelId: string,
+  elementId: string,
+  patch: Partial<Omit<PanelElement, 'id'>>
+): SplitNode =>
+  mapPanel(node, panelId, (p) => ({
+    ...p,
+    content: (p.content ?? []).map((e) =>
+      e.id === elementId ? { ...e, ...patch } : e
+    ),
+  }));
+
+export const removeElement = (
+  node: SplitNode,
+  panelId: string,
+  elementId: string
+): SplitNode =>
+  mapPanel(node, panelId, (p) => ({
+    ...p,
+    content: (p.content ?? []).filter((e) => e.id !== elementId),
+  }));
+
+/** Collect every leaf panel id, left-to-right (depth-first). */
+export const panelIds = (node: SplitNode): string[] => {
+  if (node.type === 'panel') return [node.id];
+  return [...panelIds(node.first), ...panelIds(node.second)];
 };

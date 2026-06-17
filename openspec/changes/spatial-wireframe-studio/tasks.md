@@ -4,13 +4,13 @@ Phases are ordered by dependency. Phase 0 unblocks everything; Phases 1–7 each
 
 ## 0. Foundations (core + state + module split) — unblocks all
 
-- [ ] 0.1 In `packages/core`: add `PanelElement` (`id`, `kind: 'text' | 'button' | 'box' | 'divider'`, `pos: {x,y}` as panel-% , `size`, kind data) and `PanelContent = PanelElement[]`; change panel `content?: any` → `content?: PanelContent`
-- [ ] 0.2 In `packages/core`: add content helpers `addElement`, `updateElement`, `removeElement`, `findPanel`; keep them pure/immutable
-- [ ] 0.3 In `packages/core`: add `splitEqual(node, id, dir, n)` (parametric N-way split) and ratio helpers (`snapRatio(ratio, set, tol)`, default fraction set + tolerance ±0.04)
-- [ ] 0.4 `bun test` in core: cover split, splitEqual (2/3/4), snapRatio boundaries, add/update/remove element, split-preserves-content
-- [ ] 0.5 In `apps/web/src`: introduce `state/` reducer with `{tree, activeId, theme, editingId}` and a typed action union; port existing split to dispatch
-- [ ] 0.6 In `apps/web/src`: introduce `commands/` registry type `{id,title,keywords,group,shortcut?,enabled,run}` and a `dispatch` context
-- [ ] 0.7 Decompose `main.tsx` into `App.tsx` + `surface/ content/ palette/ shortcuts/ theme/ export/` modules; behavior unchanged, app still renders/splits identically
+- [x] 0.1 In `packages/core`: add `PanelElement` (`id`, `kind: 'text' | 'button' | 'box' | 'divider' | 'input' | 'image'`, `pos: {x,y}` as panel-% , `size`, kind data) and `PanelContent = PanelElement[]`; change panel `content?: any` → `content?: PanelContent` *(RD5: full primitive set incl input/image)*
+- [x] 0.2 In `packages/core`: add content helpers `addElement`, `updateElement`, `removeElement`, `findPanel`; keep them pure/immutable *(+`panelIds`)*
+- [x] 0.3 In `packages/core`: add `splitEqual(node, id, dir, n)` (parametric N-way split) and ratio helpers (`snapRatio(ratio, set, tol)`, default fraction set + tolerance ±0.04) *(RD4: set includes golden ratio 0.382/0.618)*
+- [x] 0.4 `bun test` in core: cover split, splitEqual (2/3/4), snapRatio boundaries, add/update/remove element, split-preserves-content *(20 tests pass)*
+- [x] 0.5 In `apps/web/src`: introduce `state/` reducer with `{tree, activeId, theme, editingId}` and a typed action union; port existing split to dispatch *(RD1: RxJS BehaviorSubject store via useSyncExternalStore)*
+- [x] 0.6 In `apps/web/src`: introduce `commands/` registry type `{id,title,keywords,group,shortcut?,enabled,run}` and a `dispatch` context
+- [x] 0.7 Decompose `main.tsx` into `App.tsx` + `surface/ content/ palette/ shortcuts/ theme/ export/` modules; behavior unchanged, app still renders/splits identically *(verified in browser: renders + splits)*
 
 ## 1. Canvas surface (spec: canvas-surface)
 

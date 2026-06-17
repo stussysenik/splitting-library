@@ -96,9 +96,15 @@ Split `main.tsx` into: `state/` (reducer, actions, types), `commands/` (registry
 2. **Phases 1–6:** one capability at a time (surface/quantization → content → palette → shortcuts → theming → export → pwa), each landing against its spec and visually verified in the running app.
 3. **Rollback:** the work is additive and on a branch; `content` remains optional so older JSON still loads. Revert is a branch drop / `git revert` of the relevant phase commit.
 
-## Open Questions
+## Resolved Decisions (from open questions, 2026-06-17)
 
-- **Code export target:** HTML/CSS is canonical (D5). Do we also want a JSX/Tailwind variant in v1, or defer? *Recommendation: defer; ship HTML/CSS first.*
-- **PWA icons:** source/branding for the required icon sizes — generate a simple drafting-style mark, or supply assets? *Recommendation: generate a minimal monochrome mark.*
-- **Snap fraction set + tolerance defaults:** start with `{½, ⅓, ⅔, ¼, ¾, ⅕…}` and ±0.04 — confirm the set users actually want.
-- **Primitive set breadth:** spec floor is text + button + box + divider. Add input/image placeholders in v1 or later?
+These supersede the prior "Open Questions"; v1 is the final destination, no slicing.
+
+- **RD1 — Reactivity via RxJS (revises D2).** State lives in an RxJS `BehaviorSubject<AppState>` store; commands `dispatch` typed actions through a pure reducer that pushes the next state onto the subject. React subscribes via `useSyncExternalStore` (`store.getSnapshot` / `store.subscribe`). *Why:* user requested RxJS for reactivity; a single observable store keeps the "one source of truth" goal, makes derived streams (active panel, theme) and a future undo log trivial, and stays framework-light. The command-bus (D1) and reducer purity (D2's core idea) are preserved — only the container changes from `useReducer` to an Rx store.
+- **RD2 — Code export = three utility-class variants + lossless JSON (revises D5).** The recursive flex emit produces **UnoCSS**, **Tachyons**, and **StyleX** targets (selectable), each with quantized ratios rendered as exact values, plus the existing lossless JSON. A shared layout-IR (intermediate representation) is walked once; each emitter is a pure `IR → string` function so adding targets stays cheap. *Why:* user asked for UnoCSS + Tachyons + StyleX; an IR keeps fidelity identical across targets and avoids per-target tree walks.
+- **RD3 — Drafting mode = CAD / design-artifact aesthetic (sharpens D7).** The `drafting` mode is a "design-artifact" / early-CAD blueprint look: a global radius token drops to `0` (hard corners), fills go flat high-contrast B&W, blur/shadow/glow tokens disable, and construction affordances (hairline rules, corner ticks, dimension labels on splits) read like a draft. `glossy` keeps rounded radii, blur, gradient, glow. Radius is a single CSS variable (`--radius`) toggled by `data-mode`, so every component inherits the corner treatment from the mode. ≥7:1 contrast still required in drafting.
+- **RD4 — Snap set = designer ratios + custom (revises D4).** Default snap set extends beyond simple fractions to ratios designers actually use: halves/thirds/quarters/fifths **plus** the golden ratio (0.382 / 0.618) and its complement, with a user-extensible custom set persisted in state. Tolerance default ±0.04, free-form modifier override retained.
+- **RD5 — Full primitive set in v1 (revises primitive floor).** Primitives ship complete in v1: `text`, `button`, `box`/container, `divider`, **`input`** (field placeholder), and **`image`** (image placeholder). All carry concrete sizes and render as low-fi drafting placeholders.
+
+## Build posture
+Full scope, no MVP slicing (per user preference [[workflow-full-openspec-no-mvp]]): every phase in `tasks.md` is in v1.
