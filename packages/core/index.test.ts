@@ -3,12 +3,15 @@ import {
   split,
   splitEqual,
   updateRatio,
+  updateRatioAt,
   snapRatio,
   addElement,
   updateElement,
   removeElement,
   findPanel,
   panelIds,
+  panelRects,
+  nearestPanel,
   DEFAULT_SNAP_TOLERANCE,
   type SplitNode,
   type PanelElement,
@@ -162,6 +165,82 @@ describe('updateRatio', () => {
     const tree = split(leaf('A'), 'A', 'vertical', 'B');
     const next = updateRatio(tree, 'A', 'B', 0.7);
     expect(next.type === 'split' && next.ratio).toBe(0.7);
+  });
+});
+
+describe('updateRatioAt', () => {
+  test('empty path targets the node itself', () => {
+    const tree = split(leaf('A'), 'A', 'vertical', 'B');
+    const next = updateRatioAt(tree, [], 0.3);
+    expect(next.type === 'split' && next.ratio).toBe(0.3);
+  });
+
+  test('reaches a nested split a leaf-pair match cannot', () => {
+    // root split whose `second` is itself a split — updateRatio(firstId,secondId)
+    // cannot address the root because `second` is not a leaf.
+    let t = split(leaf('A'), 'A', 'vertical', 'B');
+    t = split(t, 'B', 'horizontal', 'C'); // B becomes a nested split
+    const next = updateRatioAt(t, [], 0.8);
+    expect(next.type === 'split' && next.ratio).toBe(0.8);
+    // descend into the nested split via path
+    const nested = updateRatioAt(t, ['second'], 0.25);
+    if (nested.type !== 'split' || nested.second.type !== 'split') throw new Error('shape');
+    expect(nested.second.ratio).toBe(0.25);
+    expect(nested.ratio).toBe(0.5); // root untouched
+  });
+
+  test('is immutable and a no-op on a panel', () => {
+    const p = leaf('A');
+    expect(updateRatioAt(p, ['first'], 0.9)).toEqual(p);
+  });
+});
+
+describe('panelRects', () => {
+  test('single panel fills the unit square', () => {
+    expect(panelRects(leaf('A'))).toEqual([{ id: 'A', x: 0, y: 0, w: 1, h: 1 }]);
+  });
+
+  test('horizontal split lays children side by side along X', () => {
+    const tree = split(leaf('A'), 'A', 'horizontal', 'B'); // ratio 0.5
+    const rects = panelRects(tree);
+    expect(rects).toEqual([
+      { id: 'A', x: 0, y: 0, w: 0.5, h: 1 },
+      { id: 'B', x: 0.5, y: 0, w: 0.5, h: 1 },
+    ]);
+  });
+
+  test('vertical split stacks children along Y', () => {
+    const tree = split(leaf('A'), 'A', 'vertical', 'B');
+    const rects = panelRects(tree);
+    expect(rects).toEqual([
+      { id: 'A', x: 0, y: 0, w: 1, h: 0.5 },
+      { id: 'B', x: 0, y: 0.5, w: 1, h: 0.5 },
+    ]);
+  });
+});
+
+describe('nearestPanel', () => {
+  // a 2x2-ish grid: columns A|B, each split into rows
+  const grid = (() => {
+    let t = split(leaf('A'), 'A', 'horizontal', 'B'); // A left, B right
+    t = split(t, 'A', 'vertical', 'C'); // A top-left, C bottom-left
+    t = split(t, 'B', 'vertical', 'D'); // B top-right, D bottom-right
+    return t;
+  })();
+
+  test('moves right across the column boundary', () => {
+    expect(nearestPanel(grid, 'A', 'right')).toBe('B');
+    expect(nearestPanel(grid, 'C', 'right')).toBe('D');
+  });
+
+  test('moves down within a column', () => {
+    expect(nearestPanel(grid, 'A', 'down')).toBe('C');
+    expect(nearestPanel(grid, 'B', 'down')).toBe('D');
+  });
+
+  test('stays put when no panel lies that way', () => {
+    expect(nearestPanel(grid, 'A', 'left')).toBe('A');
+    expect(nearestPanel(grid, 'A', 'up')).toBe('A');
   });
 });
 

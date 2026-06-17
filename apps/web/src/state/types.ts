@@ -1,4 +1,4 @@
-import type { SplitNode, SplitDirection, PanelElement } from 'core';
+import type { SplitNode, SplitDirection, PanelElement, SplitPath, NavDir } from 'core';
 
 /**
  * The two orthogonal theming axes (D7 / RD3):
@@ -39,7 +39,9 @@ export type Action =
   | { type: 'split'; id: string; dir: SplitDirection; newId: string }
   | { type: 'splitEqual'; id: string; dir: SplitDirection; n: number }
   | { type: 'setRatio'; firstId: string; secondId: string; ratio: number }
+  | { type: 'setRatioAt'; path: SplitPath; ratio: number }
   | { type: 'select'; id: string }
+  | { type: 'navigate'; dir: NavDir }
   | { type: 'addElement'; panelId: string; element: PanelElement }
   | {
       type: 'updateElement';

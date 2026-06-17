@@ -267,3 +267,130 @@ export const panelIds = (node: SplitNode): string[] => {
   if (node.type === 'panel') return [node.id];
   return [...panelIds(node.first), ...panelIds(node.second)];
 };
+
+// ---------------------------------------------------------------------------
+// Path-addressed ratio updates
+// ---------------------------------------------------------------------------
+
+/**
+ * A path from the root to a split node: the sequence of branches taken. Unlike
+ * `updateRatio` (which matches a split by its two *leaf* children), a path
+ * addresses *any* split node — including one whose children are themselves
+ * splits — which is what live resize needs once layouts nest.
+ */
+export type SplitPath = ('first' | 'second')[];
+
+/**
+ * Set the ratio of the split node at `path`, returning a new tree. An empty
+ * path targets `node` itself; a panel (or a path that runs off a leaf) is
+ * returned unchanged. Pure/immutable like the rest of the algebra.
+ */
+export const updateRatioAt = (
+  node: SplitNode,
+  path: SplitPath,
+  ratio: number
+): SplitNode => {
+  if (node.type === 'panel') return node;
+  if (path.length === 0) return { ...node, ratio };
+  const [head, ...rest] = path;
+  return head === 'first'
+    ? { ...node, first: updateRatioAt(node.first, rest, ratio) }
+    : { ...node, second: updateRatioAt(node.second, rest, ratio) };
+};
+
+// ---------------------------------------------------------------------------
+// Spatial geometry (for pointer-free navigation)
+// ---------------------------------------------------------------------------
+
+/** A leaf panel's normalized rectangle within the surface (all values 0..1). */
+export interface PanelRect {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Compute every leaf's normalized rectangle by walking the ratios. A
+ * `horizontal` split divides space along X (side-by-side columns); a `vertical`
+ * split divides along Y (stacked rows) — matching how the surface renders
+ * `orientation={direction}`. This is the single source of truth for "where is
+ * each panel", consumed by directional navigation and (later) export layout.
+ */
+export const panelRects = (
+  node: SplitNode,
+  rect: Omit<PanelRect, 'id'> = { x: 0, y: 0, w: 1, h: 1 }
+): PanelRect[] => {
+  if (node.type === 'panel') return [{ id: node.id, ...rect }];
+  const { x, y, w, h } = rect;
+  if (node.direction === 'horizontal') {
+    const fw = w * node.ratio;
+    return [
+      ...panelRects(node.first, { x, y, w: fw, h }),
+      ...panelRects(node.second, { x: x + fw, y, w: w - fw, h }),
+    ];
+  }
+  const fh = h * node.ratio;
+  return [
+    ...panelRects(node.first, { x, y, w, h: fh }),
+    ...panelRects(node.second, { x, y: y + fh, w, h: h - fh }),
+  ];
+};
+
+export type NavDir = 'left' | 'right' | 'up' | 'down';
+
+/**
+ * Find the nearest leaf panel to `fromId` in direction `dir`, or return
+ * `fromId` unchanged if none exists that way. Candidates must lie in the
+ * requested half-plane (by center); among those we minimize the primary-axis
+ * distance plus a cross-axis penalty, so navigation favors the panel most
+ * directly in line rather than a far diagonal neighbor.
+ */
+export const nearestPanel = (
+  node: SplitNode,
+  fromId: string,
+  dir: NavDir
+): string => {
+  const rects = panelRects(node);
+  const from = rects.find((r) => r.id === fromId);
+  if (!from) return fromId;
+  const cx = from.x + from.w / 2;
+  const cy = from.y + from.h / 2;
+  const EPS = 1e-6;
+
+  let best = fromId;
+  let bestScore = Infinity;
+  for (const r of rects) {
+    if (r.id === fromId) continue;
+    const dx = r.x + r.w / 2 - cx;
+    const dy = r.y + r.h / 2 - cy;
+
+    let primary: number;
+    let cross: number;
+    if (dir === 'right') {
+      if (dx <= EPS) continue;
+      primary = dx;
+      cross = Math.abs(dy);
+    } else if (dir === 'left') {
+      if (dx >= -EPS) continue;
+      primary = -dx;
+      cross = Math.abs(dy);
+    } else if (dir === 'down') {
+      if (dy <= EPS) continue;
+      primary = dy;
+      cross = Math.abs(dx);
+    } else {
+      if (dy >= -EPS) continue;
+      primary = -dy;
+      cross = Math.abs(dx);
+    }
+
+    const score = primary + cross * 2;
+    if (score < bestScore) {
+      bestScore = score;
+      best = r.id;
+    }
+  }
+  return best;
+};

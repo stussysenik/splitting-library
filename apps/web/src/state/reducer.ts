@@ -2,6 +2,8 @@ import {
   split,
   splitEqual,
   updateRatio,
+  updateRatioAt,
+  nearestPanel,
   addElement,
   updateElement,
   removeElement,
@@ -51,8 +53,17 @@ export const reducer = (state: AppState, action: Action): AppState => {
         tree: updateRatio(state.tree, action.firstId, action.secondId, action.ratio),
       };
 
+    case 'setRatioAt':
+      return {
+        ...state,
+        tree: updateRatioAt(state.tree, action.path, action.ratio),
+      };
+
     case 'select':
       return { ...state, activeId: action.id };
+
+    case 'navigate':
+      return { ...state, activeId: nearestPanel(state.tree, state.activeId, action.dir) };
 
     case 'addElement':
       return {
