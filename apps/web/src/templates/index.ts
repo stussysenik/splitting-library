@@ -1,7 +1,25 @@
-import type { SplitNode } from 'core';
+import type { SplitNode, SplitDirection } from 'core';
 import { newPanelId } from '../lib/ids';
 
 const p = (): Extract<SplitNode, { type: 'panel' }> => ({ type: 'panel', id: newPanelId() });
+
+/** Build a perfectly equal N-way split tree in one direction. */
+const equalSplit = (n: number, dir: SplitDirection, makeLeaf: () => SplitNode): SplitNode => {
+  if (n <= 1) return makeLeaf();
+  return {
+    type: 'split',
+    direction: dir,
+    ratio: 1 / n,
+    first: makeLeaf(),
+    second: equalSplit(n - 1, dir, makeLeaf),
+  };
+};
+
+/** Build a cols × rows grid by nesting equal vertical + horizontal splits. */
+export const makeGrid = (cols: number, rows: number): SplitNode =>
+  equalSplit(Math.max(1, cols), 'vertical', () =>
+    equalSplit(Math.max(1, rows), 'horizontal', p)
+  );
 
 export interface WireframeTemplate {
   id: string;
