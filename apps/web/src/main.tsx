@@ -65,12 +65,12 @@ const SplittingPanel = ({
           </div>
         </div>
 
-        <div className="absolute bottom-4 left-4 opacity-10 group-hover:opacity-100 transition-all flex items-center gap-2">
+        {/* <div className="absolute bottom-4 left-4 opacity-10 group-hover:opacity-100 transition-all flex items-center gap-2">
            <Smile className="w-3.5 h-3.5 text-blue-500" />
            <span className="text-[8px] font-mono text-zinc-500 dark:text-zinc-600 uppercase tracking-tighter">Human Ready</span>
-        </div>
+        </div> */}
 
-        <div className="absolute top-4 left-4 opacity-0 group-hover:opacity-100 transition-all flex items-center gap-3">
+        {/* <div className="absolute top-4 left-4 opacity-0 group-hover:opacity-100 transition-all flex items-center gap-3">
            <div className="w-6 h-6 rounded-full bg-zinc-100 dark:bg-zinc-800 border border-main flex items-center justify-center">
              <User className="w-3 h-3 text-zinc-400" />
            </div>
@@ -78,7 +78,7 @@ const SplittingPanel = ({
              <span className="text-[7px] text-zinc-500 font-bold uppercase tracking-widest">Active Operator</span>
              <span className="text-[6px] text-zinc-400 font-mono">ID: UNKNOWN-GUEST</span>
            </div>
-        </div>
+        </div> */}
       </motion.div>
     );
   }
@@ -118,7 +118,7 @@ const App = () => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [tree, setTree] = useState<SplitNode>({
     type: 'panel',
-    id: 'PX-01'
+    id: 'GRID-01'
   });
 
   useEffect(() => {
@@ -162,7 +162,7 @@ const App = () => {
     <div className="fixed inset-0 bg-main text-main p-8 font-sans selection:bg-blue-500/30 overflow-hidden transition-colors duration-500">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(0,0,0,0.02),transparent)] dark:bg-[radial-gradient(circle_at_50%_50%,#1a1a1a,transparent)] opacity-50" />
 
-      <header className="relative flex justify-between items-start mb-10">
+      {/* <header className="relative flex justify-between items-start mb-10">
         <div className="flex items-start gap-12">
           <div className="flex flex-col">
             <motion.h1
@@ -205,14 +205,14 @@ const App = () => {
              </div>
           </div>
         </div>
-      </header>
+      </header> */}
 
       <main className="relative w-full h-[calc(100vh-240px)] rounded-3xl overflow-hidden border border-main shadow-2xl dark:shadow-[0_0_100px_-20px_rgba(0,0,0,0.5)] bg-surface p-1.5 transition-all duration-500">
         <SplittingPanel node={tree} onSplit={handleSplit} />
       </main>
 
       <footer className="relative mt-8 grid grid-cols-3 items-center">
-        <div className="flex gap-6 text-[9px] font-mono text-zinc-400 dark:text-zinc-600 tracking-widest uppercase">
+        {/* <div className="flex gap-6 text-[9px] font-mono text-zinc-400 dark:text-zinc-600 tracking-widest uppercase">
           <span className="hover:text-zinc-900 dark:hover:text-white cursor-pointer transition-colors flex items-center gap-2">
             <Share2 className="w-3 h-3" /> System Export
           </span>
@@ -237,7 +237,7 @@ const App = () => {
           <span>© 2026 SPLITTING LIB</span>
           <div className="w-1 h-1 rounded-full bg-zinc-300 dark:bg-zinc-700" />
           <span className="text-blue-500 font-black">PROTOTYPE ALPHA</span>
-        </div>
+        </div> */}
       </footer>
     </div>
   );
