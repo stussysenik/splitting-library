@@ -6,6 +6,8 @@ import {
   addElement,
   updateElement,
   removeElement,
+  removePanel,
+  panelIds,
   DEFAULT_SNAP_SET,
   type SplitNode,
 } from 'core';
@@ -45,6 +47,7 @@ export const initialState: AppState = {
   snapSet: [...DEFAULT_SNAP_SET],
   snapEnabled: true,
   showTemplatePicker: false,
+  workspaceMode: 'focus',
 };
 
 /** Helper to update the active board's tree. */
@@ -171,6 +174,23 @@ export const reducer = (state: AppState, action: Action): AppState => {
         removeElement(tree, action.panelId, action.elementId)
       );
 
+    case 'removePanel': {
+      const board = state.boards[state.activeBoardId];
+      if (!board) return state;
+      const nextTree = removePanel(board.tree, action.panelId);
+      if (nextTree === board.tree) return state; // root panel — no-op
+      // Move selection to a surviving panel if the removed one was selected.
+      const survivors = panelIds(nextTree);
+      const stillValid = state.selection.ids[0] && survivors.includes(state.selection.ids[0]);
+      return {
+        ...state,
+        boards: { ...state.boards, [state.activeBoardId]: { ...board, tree: nextTree } },
+        selection: stillValid
+          ? state.selection
+          : { scope: 'panel', ids: [survivors[0]] },
+      };
+    }
+
     case 'setEditing':
       return { ...state, editingId: action.id };
 
@@ -227,6 +247,9 @@ export const reducer = (state: AppState, action: Action): AppState => {
 
     case 'setShowTemplatePicker':
       return { ...state, showTemplatePicker: action.open };
+
+    case 'setWorkspaceMode':
+      return { ...state, workspaceMode: action.mode };
 
     case 'resetView':
       return {

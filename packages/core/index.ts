@@ -268,6 +268,25 @@ export const panelIds = (node: SplitNode): string[] => {
   return [...panelIds(node.first), ...panelIds(node.second)];
 };
 
+/**
+ * Remove a leaf panel, collapsing its parent split into the surviving sibling
+ * (the sibling — subtree and all — takes the parent's place). This is the
+ * inverse of `split`: deleting a grid cell reflows its space back to its
+ * neighbor. The **root** panel cannot be removed — a board always has at least
+ * one panel — so removing it (or an absent id) returns the tree unchanged.
+ * Pure/immutable.
+ */
+export const removePanel = (node: SplitNode, panelId: string): SplitNode => {
+  if (node.type === 'panel') return node; // root leaf (or not found) — unchanged
+  if (node.first.type === 'panel' && node.first.id === panelId) return node.second;
+  if (node.second.type === 'panel' && node.second.id === panelId) return node.first;
+  return {
+    ...node,
+    first: removePanel(node.first, panelId),
+    second: removePanel(node.second, panelId),
+  };
+};
+
 // ---------------------------------------------------------------------------
 // Path-addressed ratio updates
 // ---------------------------------------------------------------------------

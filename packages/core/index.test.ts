@@ -12,6 +12,7 @@ import {
   panelIds,
   panelRects,
   nearestPanel,
+  removePanel,
   extractFeatures,
   nearestFeature,
   snapPoint,
@@ -254,6 +255,42 @@ describe('JSON round-trip', () => {
     const round = JSON.parse(JSON.stringify(t)) as SplitNode;
     expect(round).toEqual(t);
     expect(findPanel(round, 'A')?.content).toEqual([el('e1')]);
+  });
+});
+
+describe('removePanel', () => {
+  test('collapses a 50/50 split into the surviving sibling', () => {
+    const t = split(leaf('A'), 'A', 'horizontal', 'B');
+    expect(removePanel(t, 'B')).toEqual(leaf('A'));
+    expect(removePanel(t, 'A')).toEqual(leaf('B'));
+  });
+
+  test('removing a nested leaf reflows space to its neighbor', () => {
+    // ((A|B) | C): remove A → (B | C)
+    let t = split(leaf('A'), 'A', 'horizontal', 'C'); // (A | C)
+    t = split(t, 'A', 'horizontal', 'B'); // ((A | B) | C)
+    const after = removePanel(t, 'A');
+    expect(panelIds(after)).toEqual(['B', 'C']);
+  });
+
+  test('the surviving sibling subtree is preserved whole', () => {
+    // (C | (A|B)): remove C → (A|B) subtree intact
+    let t = split(leaf('C'), 'C', 'vertical', 'A'); // (C | A)
+    t = split(t, 'A', 'horizontal', 'B'); // (C | (A|B))
+    const after = removePanel(t, 'C');
+    expect(after.type).toBe('split');
+    expect(panelIds(after)).toEqual(['A', 'B']);
+  });
+
+  test('root panel cannot be removed (board keeps ≥1 panel)', () => {
+    expect(removePanel(leaf('A'), 'A')).toEqual(leaf('A'));
+  });
+
+  test('removing content-bearing sibling keeps the other intact', () => {
+    let t = addElement(leaf('A'), 'A', el('e1'));
+    t = split(t, 'A', 'horizontal', 'B');
+    const after = removePanel(t, 'B');
+    expect(findPanel(after, 'A')?.content).toEqual([el('e1')]);
   });
 });
 

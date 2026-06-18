@@ -54,6 +54,33 @@ export const WorkspaceCanvas = () => {
     return ratio;
   };
 
+  // Focus mode: fit the active view to the work area, centered, whenever the
+  // mode engages or the active view changes. View-only — never mutates the doc.
+  useEffect(() => {
+    if (state.workspaceMode !== 'focus') return;
+    const rect = containerRef.current?.getBoundingClientRect();
+    const board = state.boards[state.activeBoardId];
+    if (!rect || !board) return;
+    const RULER = 32;
+    const PAD = 80;
+    const availW = rect.width - RULER;
+    const availH = rect.height - RULER;
+    const z = Math.max(
+      0.05,
+      Math.min(
+        4,
+        (availW - PAD) / board.canvasPreset.width,
+        (availH - PAD) / board.canvasPreset.height
+      )
+    );
+    const px = RULER + (availW - board.canvasPreset.width * z) / 2 - board.origin.x * z;
+    const py = RULER + (availH - board.canvasPreset.height * z) / 2 - board.origin.y * z;
+    dispatch({ type: 'setViewport', patch: { zoom: z, pan: { x: px, y: py } } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.workspaceMode, state.activeBoardId]);
+
+  const visibleBoards = state.workspaceMode === 'focus' ? [state.activeBoardId] : state.boardOrder;
+
   return (
     <div
       ref={containerRef}
@@ -92,7 +119,7 @@ export const WorkspaceCanvas = () => {
           transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
         }}
       >
-        {state.boardOrder.map((id) => {
+        {visibleBoards.map((id) => {
           const board = state.boards[id];
           if (!board) return null;
           const isActive = state.activeBoardId === id;

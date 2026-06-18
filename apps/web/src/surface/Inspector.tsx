@@ -5,7 +5,8 @@ import {
   Layers, Rows2, Columns2, Trash2, Plus, Move, 
   Grid3X3, Hash, MousePointer2, ChevronDown, Target
 } from 'lucide-react';
-import type { SplitNode, PanelNode } from 'core';
+import { panelIds } from 'core';
+import type { SplitNode } from 'core';
 
 export const Inspector = () => {
   const state = useAppState();
@@ -16,26 +17,14 @@ export const Inspector = () => {
 
   const renderContent = () => {
     if (selection.scope === 'board') {
-      return (
-        <div className="space-y-6">
-          <WorkspaceSettings state={state} />
-          <BoardInspector board={board} />
-        </div>
-      );
+      return <BoardInspector board={board} />;
     }
     if (selection.scope === 'panel') {
-      return (
-        <div className="space-y-6">
-          <WorkspaceSettings state={state} />
-          <PanelInspector board={board} panelId={selection.ids[0]} />
-        </div>
-      );
+      return <PanelInspector board={board} panelId={selection.ids[0]} />;
     }
     return (
-      <div className="space-y-6">
-        <WorkspaceSettings state={state} />
-        
-        <Section title="Projects & Scratchpads" icon={<Grid3X3 size={12} />}>
+      <div className="space-y-6 pt-3">
+        <Section title="Views" icon={<Grid3X3 size={12} />}>
           <div className="space-y-1.5 px-1">
             {state.boardOrder.map(id => {
               const b = state.boards[id];
@@ -133,65 +122,46 @@ export const Inspector = () => {
         </div>
       </div>
 
-      {/* Footer Info */}
-      <div className="px-3 py-2 bg-zinc-50 dark:bg-zinc-900/50 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
-         <span className="text-[9px] font-bold text-zinc-400">BOARD: {board.id}</span>
-         <span className="text-[9px] font-mono text-zinc-500 uppercase">{state.theme.mode} mode</span>
-      </div>
-    </div>
-  );
-};
-
-const WorkspaceSettings = ({ state }: { state: any }) => {
-  return (
-    <div className="p-3 space-y-4 bg-zinc-50 dark:bg-zinc-900/30 border-b border-zinc-100 dark:border-zinc-800">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="p-1 rounded bg-blue-500/10 text-blue-500">
-            <Target size={10} />
-          </div>
-          <span className="text-[9px] font-black uppercase tracking-widest text-zinc-500">Workspace</span>
-        </div>
-      </div>
-      
-      <div className="grid grid-cols-2 gap-2">
-        <button 
+      {/* Footer — compact workspace toggles (moved out of the body to de-bloat) */}
+      <div className="px-3 py-2 bg-zinc-50 dark:bg-zinc-900/50 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-1.5">
+        <FooterToggle
+          active={state.snapEnabled}
           onClick={() => dispatch({ type: 'setSnapEnabled', enabled: !state.snapEnabled })}
-          className={cn(
-            "flex flex-col gap-1 p-2 rounded-lg border transition-all text-left",
-            state.snapEnabled 
-              ? "bg-blue-500 text-white border-blue-600 shadow-lg shadow-blue-500/20" 
-              : "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:border-zinc-300 dark:hover:border-zinc-700"
-          )}
-        >
-          <Target size={12} className={state.snapEnabled ? "text-white" : "text-zinc-400"} />
-          <span className="text-[9px] font-bold uppercase tracking-tighter">Snap: {state.snapEnabled ? 'ON' : 'OFF'}</span>
-        </button>
-        
-        <button 
+          icon={<Target size={12} />}
+          label={`Snap ${state.snapEnabled ? 'on' : 'off'}`}
+        />
+        <FooterToggle
+          active={state.theme.scheme === 'dark'}
           onClick={() => dispatch({ type: 'toggleScheme' })}
-          className="flex flex-col gap-1 p-2 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg text-zinc-500 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all text-left"
-        >
-          <Layout size={12} className="text-zinc-400" />
-          <span className="text-[9px] font-bold uppercase tracking-tighter">Theme: {state.theme.scheme}</span>
-        </button>
-
-        <button 
+          icon={<Layout size={12} />}
+          label={state.theme.scheme === 'dark' ? 'Dark' : 'Light'}
+        />
+        <FooterToggle
+          active={state.theme.sdf}
           onClick={() => dispatch({ type: 'toggleSdf' })}
-          className={cn(
-            "flex flex-col gap-1 p-2 rounded-lg border transition-all text-left",
-            state.theme.sdf 
-              ? "bg-emerald-500 text-white border-emerald-600 shadow-lg shadow-emerald-500/20" 
-              : "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:border-zinc-300 dark:hover:border-zinc-700"
-          )}
-        >
-          <Type size={12} className={state.theme.sdf ? "text-white" : "text-zinc-400"} />
-          <span className="text-[9px] font-bold uppercase tracking-tighter">SDF Mode: {state.theme.sdf ? 'ON' : 'OFF'}</span>
-        </button>
+          icon={<Type size={12} />}
+          label={`SDF ${state.theme.sdf ? 'on' : 'off'}`}
+        />
       </div>
     </div>
   );
 };
+
+const FooterToggle = ({ active, onClick, icon, label }: { active: boolean, onClick: () => void, icon: React.ReactNode, label: string }) => (
+  <button
+    onClick={onClick}
+    aria-pressed={active}
+    className={cn(
+      'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[10px] font-bold transition-colors',
+      active
+        ? 'bg-blue-600 text-white border-blue-600'
+        : 'bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+    )}
+  >
+    {icon}
+    <span className="whitespace-nowrap">{label}</span>
+  </button>
+);
 
 const SplitTreeNode = ({ node, activeId, depth }: { node: SplitNode, activeId?: string, depth: number }) => {
   const isActive = node.type === 'panel' && node.id === activeId;
@@ -275,30 +245,40 @@ const BoardInspector = ({ board }: { board: import('../state/types').Board }) =>
 const PanelInspector = ({ board, panelId }: { board: import('../state/types').Board, panelId: string }) => {
   const panel = findPanel(board.tree, panelId);
   if (!panel) return null;
+  const canDelete = panelIds(board.tree).length > 1;
 
   return (
-    <div className="p-3 space-y-5">
+    <div className="p-3 space-y-5 pt-3">
        <div className="flex items-center gap-2 mb-4">
          <div className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800">
            <Square size={14} className="text-zinc-500" />
          </div>
-         <div>
+         <div className="flex-1 min-w-0">
            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Leaf Panel</p>
-           <p className="text-xs font-mono font-bold text-zinc-700 dark:text-zinc-200">{panelId}</p>
+           <p className="text-xs font-mono font-bold text-zinc-700 dark:text-zinc-200 truncate">{panelId}</p>
          </div>
+         {canDelete && (
+           <button
+             onClick={() => dispatch({ type: 'removePanel', panelId })}
+             title="Delete this panel (reflows space to its neighbor)"
+             className="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-rose-500 transition-colors"
+           >
+             <Trash2 size={14} />
+           </button>
+         )}
        </div>
 
        <Section title="Quick Actions" icon={<Grid3X3 size={12} />}>
          <div className="grid grid-cols-2 gap-2">
-           <ActionButton 
+           <ActionButton
             onClick={() => dispatch({ type: 'split', id: panelId, dir: 'horizontal', newId: `P-${Math.random().toString(36).slice(2, 5).toUpperCase()}` })}
-            icon={<Columns2 size={12} />} 
-            label="Split Cols" 
+            icon={<Columns2 size={12} />}
+            label="Split Cols"
            />
-           <ActionButton 
+           <ActionButton
             onClick={() => dispatch({ type: 'split', id: panelId, dir: 'vertical', newId: `P-${Math.random().toString(36).slice(2, 5).toUpperCase()}` })}
-            icon={<Rows2 size={12} />} 
-            label="Split Rows" 
+            icon={<Rows2 size={12} />}
+            label="Split Rows"
            />
          </div>
        </Section>

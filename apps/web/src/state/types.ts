@@ -58,6 +58,12 @@ export interface AppState {
   snapSet: number[];
   snapEnabled: boolean;
   showTemplatePicker: boolean;
+  /**
+   * View navigation mode (D11). `focus` shows a single active view filling the
+   * work area; `all` shows every view together on the spatial canvas. Switching
+   * is a simple list/toggle, not a spatial gesture — kept deliberately minimal.
+   */
+  workspaceMode: 'focus' | 'all';
 }
 
 export type Action =
@@ -85,6 +91,7 @@ export type Action =
       patch: Partial<Omit<PanelElement, 'id'>>;
     }
   | { type: 'removeElement'; panelId: string; elementId: string }
+  | { type: 'removePanel'; panelId: string }
   | { type: 'setEditing'; id: string | null }
   | { type: 'setMode'; mode: Mode }
   | { type: 'toggleMode' }
@@ -97,5 +104,6 @@ export type Action =
   | { type: 'setTree'; tree: SplitNode }
   | { type: 'setCanvasPreset'; preset: DevicePreset }
   | { type: 'setShowTemplatePicker'; open: boolean }
+  | { type: 'setWorkspaceMode'; mode: 'focus' | 'all' }
   | { type: 'resetView' }
   | { type: 'reset' };
