@@ -7,9 +7,12 @@ import {
   type Layout,
 } from 'react-resizable-panels';
 import type { SplitNode, SplitDirection, SplitPath } from 'core';
-import { Rows2, Columns2 } from 'lucide-react';
+import { Rows2, Columns2, Type, Image as ImageIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../lib/cn';
+import { dispatch } from '../state/store';
+import { newElementId } from '../lib/ids';
+import { pickImage } from '../lib/addImage';
 import { freeForm } from './freeform';
 import type { AccentColor } from '../state/types';
 import { ACCENT_MAP } from '../theme/accentConfig';
@@ -105,69 +108,29 @@ const LeafPanelContent = ({
 
       {/* Deterministic Split Interface (The Act) */}
       {isEmpty ? (
-        <div className="absolute inset-0 flex flex-col sm:flex-row p-6 gap-6 z-10">
-          <button
-            onMouseEnter={() => setActiveHover('horizontal')}
-            onMouseLeave={() => setActiveHover(null)}
-            onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'horizontal'); }}
-            className={cn(
-              'flex-1 flex flex-col items-center justify-center gap-4 rounded-[2rem] border-2 border-dashed transition-all group/btn relative overflow-hidden',
-              'border-zinc-200 dark:border-zinc-800 hover:border-blue-400/50 dark:hover:border-blue-500/50',
-              'bg-white/5 dark:bg-black/5 hover:bg-white/60 dark:hover:bg-black/30 hover:shadow-2xl hover:shadow-blue-500/10',
-              active ? 'opacity-100' : 'opacity-40 hover:opacity-100'
-            )}
-          >
-            <div className={cn(
-              'p-6 rounded-3xl bg-zinc-100 dark:bg-zinc-800 transition-all group-hover/btn:scale-110 group-hover/btn:rotate-90 group-hover/btn:shadow-xl',
-              active && a.btnBg
-            )}>
-              <Columns2 size={32} className={active ? 'text-white' : 'text-zinc-500'} />
-            </div>
-            <div className="flex flex-col items-center">
-              <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-zinc-400 dark:text-zinc-500 mb-1">Split into</span>
-              <span className="text-sm font-black uppercase tracking-[0.2em] text-zinc-600 dark:text-zinc-300">Columns</span>
-            </div>
-          </button>
-
-          <button
-            onMouseEnter={() => setActiveHover('vertical')}
-            onMouseLeave={() => setActiveHover(null)}
-            onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'vertical'); }}
-            className={cn(
-              'flex-1 flex flex-col items-center justify-center gap-4 rounded-[2rem] border-2 border-dashed transition-all group/btn relative overflow-hidden',
-              'border-zinc-200 dark:border-zinc-800 hover:border-blue-400/50 dark:hover:border-blue-500/50',
-              'bg-white/5 dark:bg-black/5 hover:bg-white/60 dark:hover:bg-black/30 hover:shadow-2xl hover:shadow-blue-500/10',
-              active ? 'opacity-100' : 'opacity-40 hover:opacity-100'
-            )}
-          >
-            <div className={cn(
-              'p-6 rounded-3xl bg-zinc-100 dark:bg-zinc-800 transition-all group-hover/btn:scale-110 group-hover/btn:shadow-xl',
-              active && a.btnBg
-            )}>
-              <Rows2 size={32} className={active ? 'text-white' : 'text-zinc-500'} />
-            </div>
-            <div className="flex flex-col items-center">
-              <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-zinc-400 dark:text-zinc-500 mb-1">Split into</span>
-              <span className="text-sm font-black uppercase tracking-[0.2em] text-zinc-600 dark:text-zinc-300">Rows</span>
-            </div>
-          </button>
-
-          {/* Equal split floating bar */}
-          <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-2xl rounded-[1.5rem] px-4 py-2.5 border border-zinc-200 dark:border-zinc-700 shadow-2xl opacity-0 group-hover:opacity-100 transition-all translate-y-4 group-hover:translate-y-0 z-20">
-             <span className="text-[10px] font-black text-zinc-400 px-3 border-r border-zinc-100 dark:border-zinc-800 mr-2 tracking-tighter">MULTI-SPLIT</span>
-             {([2, 3, 4] as const).map((n) => (
-              <button
-                key={n}
-                onClick={(e) => { e.stopPropagation(); onSplitEqual(node.id, 'horizontal', n); }}
-                className={cn(
-                  'w-11 h-10 text-xs font-black rounded-2xl transition-all',
-                  'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-main',
-                  a.btnHoverBg
-                )}
-              >
-                {n}
-              </button>
-            ))}
+        <div className="absolute inset-0 flex items-center justify-center z-10">
+          {/* Clean empty cell: subtle id, with a compact toolbar that appears on
+              hover (desktop) or when the cell is active (tap — mobile). */}
+          <span className={cn(
+            'absolute font-mono text-[11px] select-none uppercase tracking-[0.2em] font-semibold opacity-20 pointer-events-none',
+            active ? a.text : 'text-zinc-500 dark:text-zinc-400'
+          )}>
+            {node.id}
+          </span>
+          <div className={cn(
+            'flex items-center gap-0.5 p-1 rounded-xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-zinc-200 dark:border-zinc-700 shadow-lg transition-opacity',
+            active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+          )}>
+            <CellTool title="Split into columns" onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'horizontal'); }}><Columns2 size={15} /></CellTool>
+            <CellTool title="Split into rows" onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'vertical'); }}><Rows2 size={15} /></CellTool>
+            <div className="w-px h-5 bg-zinc-200 dark:bg-zinc-700 mx-0.5" />
+            <CellTool title="Add text" onClick={(e) => {
+              e.stopPropagation();
+              const id = newElementId();
+              dispatch({ type: 'addElement', panelId: node.id, element: { id, kind: 'text', pos: { x: 12, y: 12 }, size: { w: 140, h: 32 }, text: 'New text' } });
+              dispatch({ type: 'setEditing', id });
+            }}><Type size={15} /></CellTool>
+            <CellTool title="Add image" onClick={(e) => { e.stopPropagation(); pickImage(node.id); }}><ImageIcon size={15} /></CellTool>
           </div>
         </div>
       ) : (
@@ -218,6 +181,18 @@ const LeafPanelContent = ({
     </motion.div>
   );
 };
+
+/** Compact, legible tool button for the empty-cell toolbar. */
+const CellTool = ({ title, onClick, children }: { title: string; onClick: (e: React.MouseEvent) => void; children: React.ReactNode }) => (
+  <button
+    onClick={onClick}
+    title={title}
+    aria-label={title}
+    className="p-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-blue-600 hover:text-white transition-colors"
+  >
+    {children}
+  </button>
+);
 
 // ---------------------------------------------------------------------------
 

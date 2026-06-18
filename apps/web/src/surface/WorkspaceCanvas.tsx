@@ -13,7 +13,12 @@ export const WorkspaceCanvas = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
 
+  // Focus mode locks the perspective to the fitted view — no pan, no zoom drift.
+  // This is the "lock" the user wants: snappy, constrained, can't lose the board.
+  const locked = state.workspaceMode === 'focus';
+
   const handleWheel = (e: React.WheelEvent) => {
+    if (locked) return;
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
       const delta = -e.deltaY;
@@ -40,11 +45,35 @@ export const WorkspaceCanvas = () => {
     }
   };
 
+  // One-finger / left-drag panning on empty canvas (mobile-friendly). We only
+  // begin a pan when the gesture starts on the empty background (target is the
+  // container itself), so tapping a board/panel/element still selects or drags.
+  const panStart = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (locked) return; // perspective locked in Focus mode
+    if (e.target !== containerRef.current) return;
+    panStart.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
+    containerRef.current?.setPointerCapture(e.pointerId);
+  };
+
   const handlePointerMove = (e: React.PointerEvent) => {
     const rect = containerRef.current?.getBoundingClientRect();
     if (rect) {
       setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
     }
+    if (panStart.current) {
+      dispatch({
+        type: 'setPan',
+        x: panStart.current.px + (e.clientX - panStart.current.x),
+        y: panStart.current.py + (e.clientY - panStart.current.y),
+      });
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent) => {
+    panStart.current = null;
+    containerRef.current?.releasePointerCapture(e.pointerId);
   };
 
   const commitRatio = (path: SplitPath, raw: number, freeForm: boolean): number => {
@@ -84,15 +113,21 @@ export const WorkspaceCanvas = () => {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full overflow-hidden bg-main cursor-crosshair touch-none"
+      className={cn(
+        'relative w-full h-full overflow-hidden bg-main touch-none',
+        locked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
+      )}
       onWheel={handleWheel}
+      onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
     >
       {/* Rulers */}
       <Rulers pan={pan} zoom={zoom} mousePos={mousePos} />
 
-      {/* Floating Controls */}
-      <div className="absolute bottom-6 right-6 flex flex-col gap-2 z-[60]">
+      {/* Floating zoom/pan controls — hidden when the perspective is locked. */}
+      <div className={cn('absolute bottom-6 right-6 flex-col gap-2 z-[60]', locked ? 'hidden' : 'flex')}>
         <div className="flex flex-col gap-1 p-1 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl">
           <ControlButton onClick={() => dispatch({ type: 'setViewport', patch: { zoom: zoom * 1.2 } })} icon={<ZoomIn size={16} />} title="Zoom In" />
           <div className="h-px bg-zinc-100 dark:bg-zinc-800 mx-1" />

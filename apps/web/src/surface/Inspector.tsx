@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { panelIds } from 'core';
 import type { SplitNode } from 'core';
+import { pickImage } from '../lib/addImage';
 
 export const Inspector = () => {
   const state = useAppState();
@@ -88,8 +89,12 @@ export const Inspector = () => {
 
   return (
     <div className={cn(
-      "fixed right-4 top-20 bottom-4 w-72 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-2xl border border-zinc-200 dark:border-zinc-800 shadow-[0_32px_64px_-16px_rgba(0,0,0,0.2)] z-[100] flex flex-col transition-all duration-500 rounded-2xl overflow-hidden",
-      selection.ids.length === 0 && "translate-x-[120%] opacity-0"
+      "fixed z-[100] flex flex-col bg-white/95 dark:bg-zinc-950/95 backdrop-blur-2xl border border-zinc-200 dark:border-zinc-800 shadow-[0_32px_64px_-16px_rgba(0,0,0,0.2)] transition-all duration-300 overflow-hidden",
+      // Mobile (D8): a summoned bottom sheet that owns interaction while open.
+      "inset-x-0 bottom-0 max-h-[64vh] rounded-t-2xl",
+      // Desktop: a persistently docked side panel.
+      "sm:inset-x-auto sm:right-4 sm:top-20 sm:bottom-4 sm:max-h-none sm:w-72 sm:rounded-2xl",
+      selection.ids.length === 0 && "translate-y-full opacity-0 sm:translate-y-0 sm:translate-x-[120%]"
     )}>
       {/* Dense Header */}
       <div className="flex items-center justify-between px-3 py-2.5 bg-zinc-50 dark:bg-zinc-900/50 border-b border-zinc-100 dark:border-zinc-800">
@@ -312,20 +317,23 @@ const PanelInspector = ({ board, panelId }: { board: import('../state/types').Bo
            </div>
          )}
          <div className="grid grid-cols-2 gap-2 mt-2">
-            {(['text', 'button', 'box', 'input', 'divider'] as const).map(kind => (
-              <button 
+            {(['text', 'image', 'button', 'box', 'input', 'divider'] as const).map(kind => (
+              <button
                 key={kind}
-                onClick={() => dispatch({ 
-                  type: 'addElement', 
-                  panelId, 
-                  element: { 
-                    id: `el-${Math.random().toString(36).slice(2, 5).toUpperCase()}`,
-                    kind,
-                    pos: { x: 10, y: 10 },
-                    size: { w: kind === 'divider' ? 200 : 100, h: kind === 'divider' ? 1 : 40 },
-                    text: kind === 'text' ? 'New Text' : kind === 'button' ? 'Action' : undefined
-                  }
-                })}
+                onClick={() => {
+                  if (kind === 'image') { pickImage(panelId); return; }
+                  dispatch({
+                    type: 'addElement',
+                    panelId,
+                    element: {
+                      id: `el-${Math.random().toString(36).slice(2, 5).toUpperCase()}`,
+                      kind,
+                      pos: { x: 10, y: 10 },
+                      size: { w: kind === 'divider' ? 200 : 100, h: kind === 'divider' ? 1 : 40 },
+                      text: kind === 'text' ? 'New Text' : kind === 'button' ? 'Action' : undefined
+                    }
+                  });
+                }}
                 className="flex items-center gap-2 px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-[9px] font-bold uppercase tracking-widest text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors"
               >
                 <Plus size={10} />

@@ -70,7 +70,7 @@ export const App = () => {
           <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
             <span className="text-white font-black text-lg tracking-tighter">P</span>
           </div>
-          <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate max-w-[12ch]">
+          <p className="hidden sm:block text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate max-w-[12ch]">
             {board?.name || 'Loading…'}
           </p>
         </div>
@@ -78,7 +78,11 @@ export const App = () => {
         <ViewSwitcher />
 
         <div className="shrink-0 flex items-center gap-3">
-          {board && <DeviceBar activePreset={board.canvasPreset} accent={state.theme.accent} />}
+          {board && (
+            <div className="hidden md:block">
+              <DeviceBar activePreset={board.canvasPreset} accent={state.theme.accent} />
+            </div>
+          )}
           <ExportMenu />
         </div>
       </div>

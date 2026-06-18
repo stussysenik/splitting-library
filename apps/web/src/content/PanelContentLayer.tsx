@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import type { PanelNode, PanelElement } from 'core';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Image as ImageIcon } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { dispatch, getState, useAppState } from '../state/store';
 import { ACCENT_MAP } from '../theme/accentConfig';
@@ -177,6 +178,21 @@ const Element = ({ element, panelId, containerRef, isEditing, accent }: ElementP
               "w-full h-px transition-all",
               isSdf ? "bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.8)]" : "bg-zinc-200 dark:bg-zinc-800"
             )} />
+          </div>
+        );
+      case 'image':
+        return element.src ? (
+          <img
+            src={element.src}
+            alt=""
+            draggable={false}
+            className="w-full h-full rounded-md select-none pointer-events-none"
+            style={{ objectFit: element.fit ?? 'cover' }}
+          />
+        ) : (
+          <div className="w-full h-full rounded-md border-2 border-dashed border-zinc-300 dark:border-zinc-700 flex flex-col items-center justify-center gap-1 bg-zinc-50 dark:bg-zinc-900/50 text-zinc-400">
+            <ImageIcon size={18} />
+            <span className="text-[9px] font-bold uppercase tracking-widest">Image</span>
           </div>
         );
       default:

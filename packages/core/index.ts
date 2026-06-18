@@ -43,6 +43,13 @@ export interface PanelElement {
   size: ElementSize;
   /** Text payload for `text` / `button` / `input` placeholder label. */
   text?: string;
+  /**
+   * Image source for `image` elements — a data URL (base64, inlined for JSON
+   * portability per D10) or a remote URL. Undefined for non-image kinds.
+   */
+  src?: string;
+  /** How an image fills its box. Defaults to `cover`. */
+  fit?: 'cover' | 'contain' | 'fill';
 }
 
 /** Ordered list of elements owned by a leaf panel. */
