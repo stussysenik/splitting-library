@@ -1,7 +1,6 @@
 import {
   split,
   splitEqual,
-  updateRatio,
   updateRatioAt,
   nearestPanel,
   addElement,
@@ -10,9 +9,10 @@ import {
   DEFAULT_SNAP_SET,
   type SplitNode,
 } from 'core';
-import type { AppState, Action, DevicePreset } from './types';
+import type { AppState, Action, DevicePreset, Board } from './types';
 
 const ROOT_ID = 'GRID-01';
+const DEFAULT_BOARD_ID = 'board-default';
 
 export const initialTree: SplitNode = { type: 'panel', id: ROOT_ID };
 
@@ -25,76 +25,151 @@ export const DESKTOP_PRESET: DevicePreset = {
   icon: 'monitor',
 };
 
-export const initialState: AppState = {
+const defaultBoard: Board = {
+  id: DEFAULT_BOARD_ID,
+  name: 'Main Board',
   tree: initialTree,
-  activeId: ROOT_ID,
+  canvasPreset: DESKTOP_PRESET,
+  origin: { x: 0, y: 0 },
+};
+
+export const initialState: AppState = {
+  boards: { [DEFAULT_BOARD_ID]: defaultBoard },
+  boardOrder: [DEFAULT_BOARD_ID],
+  activeBoardId: DEFAULT_BOARD_ID,
+  viewport: { pan: { x: 0, y: 0 }, zoom: 1, guides: [] },
+  tokens: { colors: {}, spacing: [4, 8, 16, 24, 32], radius: [4, 8, 12] },
+  selection: { scope: 'panel', ids: [ROOT_ID] },
   editingId: null,
-  theme: { mode: 'glossy', scheme: 'light', accent: 'blue' },
+  theme: { mode: 'glossy', scheme: 'light', accent: 'blue', sdf: false },
   snapSet: [...DEFAULT_SNAP_SET],
   snapEnabled: true,
-  canvasPreset: DESKTOP_PRESET,
   showTemplatePicker: false,
 };
 
-/**
- * Pure state transition. Every mutation routes through a `core` helper so the
- * tree algebra has exactly one implementation. The reducer never reaches into
- * the DOM or generates ids — callers (commands) supply ids so this stays
- * deterministic and testable.
- */
+/** Helper to update the active board's tree. */
+const updateActiveTree = (state: AppState, fn: (tree: SplitNode) => SplitNode): AppState => {
+  const board = state.boards[state.activeBoardId];
+  if (!board) return state;
+  return {
+    ...state,
+    boards: {
+      ...state.boards,
+      [state.activeBoardId]: { ...board, tree: fn(board.tree) },
+    },
+  };
+};
+
 export const reducer = (state: AppState, action: Action): AppState => {
   switch (action.type) {
-    case 'split':
+    case 'addBoard':
       return {
         ...state,
-        tree: split(state.tree, action.id, action.dir, action.newId),
-        // keep focus on the freshly created region so the user can act on it
-        activeId: action.newId,
+        boards: { ...state.boards, [action.board.id]: action.board },
+        boardOrder: [...state.boardOrder, action.board.id],
+        activeBoardId: action.board.id,
       };
+
+    case 'removeBoard': {
+      const { [action.id]: _, ...remainingBoards } = state.boards;
+      const remainingOrder = state.boardOrder.filter((id) => id !== action.id);
+      if (remainingOrder.length === 0) return state; // last board stays
+      return {
+        ...state,
+        boards: remainingBoards,
+        boardOrder: remainingOrder,
+        activeBoardId: state.activeBoardId === action.id ? remainingOrder[0] : state.activeBoardId,
+      };
+    }
+
+    case 'setActiveBoard':
+      return { ...state, activeBoardId: action.id };
+
+    case 'updateBoard':
+      return {
+        ...state,
+        boards: {
+          ...state.boards,
+          [action.id]: { ...state.boards[action.id], ...action.patch },
+        },
+      };
+
+    case 'reorderBoards':
+      return { ...state, boardOrder: action.order };
+
+    case 'setViewport':
+      return { ...state, viewport: { ...state.viewport, ...action.patch } };
+
+    case 'setPan':
+      return { ...state, viewport: { ...state.viewport, pan: { x: action.x, y: action.y } } };
+
+    case 'setZoom':
+      return { ...state, viewport: { ...state.viewport, zoom: action.zoom } };
+
+    case 'addGuide':
+      return {
+        ...state,
+        viewport: {
+          ...state.viewport,
+          guides: [
+            ...state.viewport.guides,
+            { id: `guide-${Date.now()}`, orientation: action.orientation, pos: action.pos },
+          ],
+        },
+      };
+
+    case 'removeGuide':
+      return {
+        ...state,
+        viewport: {
+          ...state.viewport,
+          guides: state.viewport.guides.filter((g) => g.id !== action.id),
+        },
+      };
+
+    case 'setSelection':
+      return { ...state, selection: action.selection };
+
+    case 'split':
+      return updateActiveTree(state, (tree) => split(tree, action.id, action.dir, action.newId));
 
     case 'splitEqual':
-      return {
-        ...state,
-        tree: splitEqual(state.tree, action.id, action.dir, action.n),
-      };
-
-    case 'setRatio':
-      return {
-        ...state,
-        tree: updateRatio(state.tree, action.firstId, action.secondId, action.ratio),
-      };
+      return updateActiveTree(state, (tree) => splitEqual(tree, action.id, action.dir, action.n));
 
     case 'setRatioAt':
+      return updateActiveTree(state, (tree) => updateRatioAt(tree, action.path, action.ratio));
+
+    case 'select': {
+      const board = state.boards[state.activeBoardId];
+      if (!board) return state;
       return {
         ...state,
-        tree: updateRatioAt(state.tree, action.path, action.ratio),
+        selection: { scope: 'panel', ids: [action.id] },
       };
+    }
 
-    case 'select':
-      return { ...state, activeId: action.id };
-
-    case 'navigate':
-      return { ...state, activeId: nearestPanel(state.tree, state.activeId, action.dir) };
+    case 'navigate': {
+      const board = state.boards[state.activeBoardId];
+      if (!board) return state;
+      const activeId = state.selection.ids[0] || ROOT_ID;
+      return {
+        ...state,
+        selection: { scope: 'panel', ids: [nearestPanel(board.tree, activeId, action.dir)] },
+      };
+    }
 
     case 'addElement':
-      return {
-        ...state,
-        tree: addElement(state.tree, action.panelId, action.element),
-        activeId: action.panelId,
-      };
+      return updateActiveTree(state, (tree) => addElement(tree, action.panelId, action.element));
 
     case 'updateElement':
-      return {
-        ...state,
-        tree: updateElement(state.tree, action.panelId, action.elementId, action.patch),
-      };
+      return updateActiveTree(state, (tree) =>
+        updateElement(tree, action.panelId, action.elementId, action.patch)
+      );
 
     case 'removeElement':
-      return {
-        ...state,
-        tree: removeElement(state.tree, action.panelId, action.elementId),
-        editingId: state.editingId === action.elementId ? null : state.editingId,
-      };
+      return updateActiveTree(state, (tree) =>
+        removeElement(tree, action.panelId, action.elementId)
+      );
 
     case 'setEditing':
       return { ...state, editingId: action.id };
@@ -126,26 +201,43 @@ export const reducer = (state: AppState, action: Action): AppState => {
     case 'setAccent':
       return { ...state, theme: { ...state.theme, accent: action.accent } };
 
+    case 'setSdf':
+      return { ...state, theme: { ...state.theme, sdf: action.enabled } };
+
+    case 'toggleSdf':
+      return { ...state, theme: { ...state.theme, sdf: !state.theme.sdf } };
+
     case 'setSnapEnabled':
       return { ...state, snapEnabled: action.enabled };
 
-    case 'setSnapSet':
-      return { ...state, snapSet: action.set };
-
     case 'setTree':
-      return { ...state, tree: action.tree };
+      return updateActiveTree(state, () => action.tree);
 
-    case 'setCanvasPreset':
-      return { ...state, canvasPreset: action.preset };
+    case 'setCanvasPreset': {
+      const board = state.boards[state.activeBoardId];
+      if (!board) return state;
+      return {
+        ...state,
+        boards: {
+          ...state.boards,
+          [state.activeBoardId]: { ...board, canvasPreset: action.preset },
+        },
+      };
+    }
 
     case 'setShowTemplatePicker':
       return { ...state, showTemplatePicker: action.open };
+
+    case 'resetView':
+      return {
+        ...state,
+        viewport: { ...state.viewport, pan: { x: 0, y: 0 }, zoom: 1 },
+      };
 
     case 'reset':
       return initialState;
 
     default: {
-      // exhaustiveness guard — a new action without a case is a type error
       const _never: never = action;
       return state;
     }

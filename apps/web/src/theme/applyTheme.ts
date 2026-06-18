@@ -13,6 +13,9 @@ export const applyTheme = (theme: ThemeState): void => {
   const root = document.documentElement;
   root.dataset.mode = theme.mode;
   root.classList.toggle('dark', theme.scheme === 'dark');
+  
+  localStorage.setItem('splitting-mode', theme.mode);
+  localStorage.setItem('splitting-scheme', theme.scheme);
 };
 
 export const useApplyTheme = (theme: ThemeState): void => {

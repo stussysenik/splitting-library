@@ -8,36 +8,72 @@ export interface ThemeState {
   mode: Mode;
   scheme: ColorScheme;
   accent: AccentColor;
+  sdf: boolean;
 }
 
-/** A named device canvas size. Width/height are the reference pixel dimensions the
- *  frame represents — the canvas letterboxes to these proportions inside the viewport. */
 export interface DevicePreset {
   id: string;
   label: string;
-  /** Short label shown in the device bar (e.g. "390w"). */
   shortLabel: string;
   width: number;
   height: number;
-  /** Lucide icon name to render next to the label. */
   icon: 'smartphone' | 'tablet' | 'monitor';
 }
 
-export interface AppState {
+export interface Board {
+  id: string;
+  name: string;
   tree: SplitNode;
-  activeId: string;
+  canvasPreset: DevicePreset;
+  origin: { x: number; y: number };
+  tokensOverride?: Partial<TokenState>;
+}
+
+export interface ViewportState {
+  pan: { x: number; y: number };
+  zoom: number;
+  guides: { id: string; orientation: 'horizontal' | 'vertical'; pos: number }[];
+}
+
+export interface TokenState {
+  colors: Record<string, string>;
+  spacing: number[];
+  radius: number[];
+}
+
+export interface SelectionState {
+  scope: 'board' | 'panel' | 'element';
+  ids: string[];
+}
+
+export interface AppState {
+  boards: Record<string, Board>;
+  boardOrder: string[];
+  activeBoardId: string;
+  viewport: ViewportState;
+  tokens: TokenState;
+  selection: SelectionState;
   editingId: string | null;
   theme: ThemeState;
   snapSet: number[];
   snapEnabled: boolean;
-  canvasPreset: DevicePreset;
   showTemplatePicker: boolean;
 }
 
 export type Action =
+  | { type: 'addBoard'; board: Board }
+  | { type: 'removeBoard'; id: string }
+  | { type: 'setActiveBoard'; id: string }
+  | { type: 'updateBoard'; id: string; patch: Partial<Omit<Board, 'id'>> }
+  | { type: 'reorderBoards'; order: string[] }
+  | { type: 'setViewport'; patch: Partial<ViewportState> }
+  | { type: 'setPan'; x: number; y: number }
+  | { type: 'setZoom'; zoom: number }
+  | { type: 'addGuide'; orientation: 'horizontal' | 'vertical'; pos: number }
+  | { type: 'removeGuide'; id: string }
+  | { type: 'setSelection'; selection: SelectionState }
   | { type: 'split'; id: string; dir: SplitDirection; newId: string }
   | { type: 'splitEqual'; id: string; dir: SplitDirection; n: number }
-  | { type: 'setRatio'; firstId: string; secondId: string; ratio: number }
   | { type: 'setRatioAt'; path: SplitPath; ratio: number }
   | { type: 'select'; id: string }
   | { type: 'navigate'; dir: NavDir }
@@ -55,9 +91,11 @@ export type Action =
   | { type: 'setScheme'; scheme: ColorScheme }
   | { type: 'toggleScheme' }
   | { type: 'setAccent'; accent: AccentColor }
+  | { type: 'setSdf'; enabled: boolean }
+  | { type: 'toggleSdf' }
   | { type: 'setSnapEnabled'; enabled: boolean }
-  | { type: 'setSnapSet'; set: number[] }
   | { type: 'setTree'; tree: SplitNode }
   | { type: 'setCanvasPreset'; preset: DevicePreset }
   | { type: 'setShowTemplatePicker'; open: boolean }
+  | { type: 'resetView' }
   | { type: 'reset' };

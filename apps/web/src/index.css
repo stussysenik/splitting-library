@@ -1,28 +1,69 @@
+:root {
+  --bg-main: #f4f4f5;
+  --bg-surface: #ffffff;
+  --bg-panel: #ffffff;
+  --text-main: #18181b;
+  --text-muted: #71717a;
+  --border-main: rgba(0, 0, 0, 0.08);
+  --shadow-main: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+}
+
+.dark {
+  --bg-main: #050505;
+  --bg-surface: #09090b;
+  --bg-panel: #18181b;
+  --text-main: #f4f4f5;
+  --text-muted: #a1a1aa;
+  --border-main: rgba(255, 255, 255, 0.08);
+  --shadow-main: 0 20px 25px -5px rgb(0 0 0 / 0.3), 0 8px 10px -6px rgb(0 0 0 / 0.3);
+}
+
+/* ── Drafting Mode: Flat, CAD-like, high contrast ─────────────────────────── */
+[data-mode="drafting"] {
+  --bg-main: #e2e2e2;
+  --bg-surface: #ffffff;
+  --bg-panel: #ffffff;
+  --text-main: #000000;
+  --text-muted: #444444;
+  --border-main: #000000;
+  --shadow-main: none;
+}
+
+[data-mode="drafting"].dark {
+  --bg-main: #111111;
+  --bg-surface: #000000;
+  --bg-panel: #000000;
+  --text-main: #ffffff;
+  --text-muted: #cccccc;
+  --border-main: #ffffff;
+  --shadow-main: none;
+}
+
+/* ── Glossy Mode: Blur, gradients, depth ──────────────────────────────────── */
+[data-mode="glossy"] {
+  /* Inherits from :root by default, plus specialized glossy effects */
+  --panel-blur: 12px;
+}
+
+/* Utility classes mapping to tokens */
+.bg-main { background-color: var(--bg-main); }
+.bg-surface { background-color: var(--bg-surface); }
+.bg-panel { background-color: var(--bg-panel); }
+.text-main { color: var(--text-main); }
+.text-muted { color: var(--text-muted); }
+.border-main { border-color: var(--border-main); }
+.shadow-main { box-shadow: var(--shadow-main); }
+
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+  border-color: var(--border-main);
 }
 
 :root {
-  --bg-primary: #ffffff;
-  --text-primary: #18181b;
-  --border-color: rgba(0, 0, 0, 0.05);
-  --scroll-thumb: #e4e4e7;
-  --scroll-thumb-hover: #d4d4d8;
-}
-
-.dark {
-  --bg-primary: #050505;
-  --text-primary: #ffffff;
-  --border-color: rgba(255, 255, 255, 0.05);
-  --scroll-thumb: #27272a;
-  --scroll-thumb-hover: #3f3f46;
-}
-
-:root {
-  background: var(--bg-primary);
-  color: var(--text-primary);
+  background: var(--bg-main);
+  color: var(--text-main);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -31,12 +72,8 @@ body {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-}
-
-* {
-  border-color: var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-main);
 }
 
 ::selection {
@@ -44,7 +81,7 @@ body {
   color: inherit;
 }
 
-/* Custom Scrollbar for better integration */
+/* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 4px;
   height: 4px;
@@ -55,10 +92,7 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--scroll-thumb);
+  background: var(--text-muted);
+  opacity: 0.3;
   border-radius: 10px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--scroll-thumb-hover);
 }

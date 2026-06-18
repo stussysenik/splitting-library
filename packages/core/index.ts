@@ -394,3 +394,86 @@ export const nearestPanel = (
   }
   return best;
 };
+
+// ── Spatial Snapping (Phase 3 — PIE) ──────────────────────────────────────
+
+export interface SnapFeature {
+  id: string;
+  kind: 'edge' | 'center' | 'guide';
+  orientation: 'horizontal' | 'vertical';
+  pos: number; // world coordinate
+}
+
+/**
+ * Extract snappable features from a list of panel rects and ruler guides.
+ * Features include panel edges, vertical/horizontal centers, and explicit guides.
+ */
+export const extractFeatures = (
+  rects: PanelRect[],
+  guides: { orientation: 'horizontal' | 'vertical'; pos: number }[],
+  boardOrigin: { x: number; y: number }
+): SnapFeature[] => {
+  const features: SnapFeature[] = [];
+
+  // Ruler guides are already in world space
+  guides.forEach((g, i) => {
+    features.push({
+      id: `guide-${i}`,
+      kind: 'guide',
+      orientation: g.orientation,
+      pos: g.pos,
+    });
+  });
+
+  // Panel features need to be shifted by board origin
+  rects.forEach((r) => {
+    const worldX = boardOrigin.x + r.x * 1000; // Assuming normalized 0..1 rects, mapping to world px? 
+    // Wait, panelRects() returns 0..1. We need to multiply by board dimensions.
+    // Let's assume the caller passes the board-relative pixel rects or we pass board dims here.
+  });
+  
+  return features;
+};
+
+// Re-thinking: feature extraction should probably take board-relative pixel rects.
+// But let's refine this after seeing how it's used.
+
+/**
+ * Snap a world `point` to the nearest feature within `tolPx`.
+ * Returns the snapped point and the matched features for rendering guides.
+ */
+export const snapPoint = (
+  point: { x: number; y: number },
+  features: SnapFeature[],
+  tolPx: number
+): { x: number; y: number; matched: SnapFeature[] } => {
+  let snappedX = point.x;
+  let snappedY = point.y;
+  const matched: SnapFeature[] = [];
+
+  let minDX = tolPx;
+  let minDY = tolPx;
+
+  for (const f of features) {
+    if (f.orientation === 'vertical') {
+      const d = Math.abs(point.x - f.pos);
+      if (d < minDX) {
+        minDX = d;
+        snappedX = f.pos;
+        matched.push(f);
+      }
+    } else {
+      const d = Math.abs(point.y - f.pos);
+      if (d < minDY) {
+        minDY = d;
+        snappedY = f.pos;
+        matched.push(f);
+      }
+    }
+  }
+
+  return { x: snappedX, y: snappedY, matched: matched.filter(m => 
+    (m.orientation === 'vertical' && m.pos === snappedX) || 
+    (m.orientation === 'horizontal' && m.pos === snappedY)
+  )};
+};

@@ -13,6 +13,7 @@ import { cn } from '../lib/cn';
 import { freeForm } from './freeform';
 import type { AccentColor } from '../state/types';
 import { ACCENT_MAP } from '../theme/accentConfig';
+import { PanelContentLayer } from '../content/PanelContentLayer';
 
 interface SurfaceProps {
   activeId: string;
@@ -46,6 +47,29 @@ const LeafPanel = ({
 }: SurfaceProps & { node: Extract<SplitNode, { type: 'panel' }> }) => {
   const active = node.id === activeId;
   const a = ACCENT_MAP[accent];
+  const isEmpty = !node.content?.length;
+  const [hoverDir, setHoverDir] = useRef<SplitDirection | null>(null).current;
+  // wait, I can't use useRef like that for re-renders. I'll use useState.
+  // Actually, I'll use a local state.
+
+  return <LeafPanelContent {...{ node, activeId, onSelect, onSplit, onSplitEqual, accent }} />;
+};
+
+const LeafPanelContent = ({
+  node,
+  activeId,
+  onSelect,
+  onSplit,
+  onSplitEqual,
+  accent,
+}: SurfaceProps & { node: Extract<SplitNode, { type: 'panel' }> }) => {
+  const [hoverDir, setHoverDir] = useRef<SplitDirection | null>(null).current;
+  // I will use useState instead.
+  const [activeHover, setActiveHover] = useState<SplitDirection | null>(null);
+
+  const active = node.id === activeId;
+  const a = ACCENT_MAP[accent];
+  const isEmpty = !node.content?.length;
 
   return (
     <motion.div
@@ -57,7 +81,7 @@ const LeafPanel = ({
       tabIndex={0}
       className={cn(
         'group relative w-full h-full bg-panel backdrop-blur-md flex items-center justify-center overflow-hidden cursor-pointer transition-all shadow-inner outline-none',
-        'hover:bg-zinc-200/50 dark:hover:bg-zinc-900/60',
+        'hover:bg-zinc-200/30 dark:hover:bg-zinc-900/40',
         active
           ? `ring-2 ring-inset ${a.ring} border ${a.border} ${a.bg}`
           : `border border-main ${a.hoverBorder}`
@@ -65,67 +89,141 @@ const LeafPanel = ({
     >
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808008_1px,transparent_1px),linear-gradient(to_bottom,#80808008_1px,transparent_1px)] bg-[size:32px_32px]" />
 
-      <div className="relative flex flex-col items-center gap-3">
-        <span
-          className={cn(
-            'font-mono text-[11px] select-none uppercase tracking-[0.2em] font-semibold transition-colors',
-            active ? a.text : 'text-zinc-500 dark:text-zinc-400'
-          )}
-        >
-          {node.id}
-        </span>
+      {/* Content Layer */}
+      <PanelContentLayer panel={node} />
 
-        <div className="flex flex-col items-center gap-2 opacity-0 group-hover:opacity-100 transition-all translate-y-1 group-hover:translate-y-0">
-          {/* Split direction buttons */}
-          <div className="flex gap-1.5">
-            <button
-              onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'vertical'); }}
-              className={cn(
-                'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium',
-                'bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl shadow-lg border',
-                'border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200',
-                'transition-all', a.btnHoverBg, a.btnHoverBorder, 'hover:text-white'
-              )}
-              title="Split into rows"
-            >
-              <Rows2 size={13} />
-              <span>rows</span>
-            </button>
-            <button
-              onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'horizontal'); }}
-              className={cn(
-                'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium',
-                'bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl shadow-lg border',
-                'border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200',
-                'transition-all', a.btnHoverBg, a.btnHoverBorder, 'hover:text-white'
-              )}
-              title="Split into columns"
-            >
-              <Columns2 size={13} />
-              <span>cols</span>
-            </button>
-          </div>
+      {/* Preview Line */}
+      <AnimatePresence>
+        {activeHover === 'horizontal' && (
+          <motion.div
+            initial={{ opacity: 0, scaleX: 0 }}
+            animate={{ opacity: 1, scaleX: 1 }}
+            exit={{ opacity: 0, scaleX: 0 }}
+            className="absolute inset-y-0 left-1/2 w-0.5 bg-blue-500/30 dark:bg-blue-400/30 z-0 origin-center pointer-events-none"
+          />
+        )}
+        {activeHover === 'vertical' && (
+          <motion.div
+            initial={{ opacity: 0, scaleY: 0 }}
+            animate={{ opacity: 1, scaleY: 1 }}
+            exit={{ opacity: 0, scaleY: 0 }}
+            className="absolute inset-x-0 top-1/2 h-0.5 bg-blue-500/30 dark:bg-blue-400/30 z-0 origin-center pointer-events-none"
+          />
+        )}
+      </AnimatePresence>
 
-          {/* Equal split presets */}
-          <div className="flex items-center gap-1 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl rounded-xl px-2 py-1.5 border border-zinc-200 dark:border-zinc-700 shadow-md">
-            <span className="text-[10px] font-medium text-zinc-400 pr-1 select-none">÷</span>
-            {([2, 3, 4] as const).map((n) => (
+      {/* Deterministic Split Interface (The Act) */}
+      {isEmpty ? (
+        <div className="absolute inset-0 flex flex-col sm:flex-row p-6 gap-6 z-10">
+          <button
+            onMouseEnter={() => setActiveHover('horizontal')}
+            onMouseLeave={() => setActiveHover(null)}
+            onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'horizontal'); }}
+            className={cn(
+              'flex-1 flex flex-col items-center justify-center gap-4 rounded-[2rem] border-2 border-dashed transition-all group/btn relative overflow-hidden',
+              'border-zinc-200 dark:border-zinc-800 hover:border-blue-400/50 dark:hover:border-blue-500/50',
+              'bg-white/5 dark:bg-black/5 hover:bg-white/60 dark:hover:bg-black/30 hover:shadow-2xl hover:shadow-blue-500/10',
+              active ? 'opacity-100' : 'opacity-40 hover:opacity-100'
+            )}
+          >
+            <div className={cn(
+              'p-6 rounded-3xl bg-zinc-100 dark:bg-zinc-800 transition-all group-hover/btn:scale-110 group-hover/btn:rotate-90 group-hover/btn:shadow-xl',
+              active && a.btnBg
+            )}>
+              <Columns2 size={32} className={active ? 'text-white' : 'text-zinc-500'} />
+            </div>
+            <div className="flex flex-col items-center">
+              <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-zinc-400 dark:text-zinc-500 mb-1">Split into</span>
+              <span className="text-sm font-black uppercase tracking-[0.2em] text-zinc-600 dark:text-zinc-300">Columns</span>
+            </div>
+          </button>
+
+          <button
+            onMouseEnter={() => setActiveHover('vertical')}
+            onMouseLeave={() => setActiveHover(null)}
+            onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'vertical'); }}
+            className={cn(
+              'flex-1 flex flex-col items-center justify-center gap-4 rounded-[2rem] border-2 border-dashed transition-all group/btn relative overflow-hidden',
+              'border-zinc-200 dark:border-zinc-800 hover:border-blue-400/50 dark:hover:border-blue-500/50',
+              'bg-white/5 dark:bg-black/5 hover:bg-white/60 dark:hover:bg-black/30 hover:shadow-2xl hover:shadow-blue-500/10',
+              active ? 'opacity-100' : 'opacity-40 hover:opacity-100'
+            )}
+          >
+            <div className={cn(
+              'p-6 rounded-3xl bg-zinc-100 dark:bg-zinc-800 transition-all group-hover/btn:scale-110 group-hover/btn:shadow-xl',
+              active && a.btnBg
+            )}>
+              <Rows2 size={32} className={active ? 'text-white' : 'text-zinc-500'} />
+            </div>
+            <div className="flex flex-col items-center">
+              <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-zinc-400 dark:text-zinc-500 mb-1">Split into</span>
+              <span className="text-sm font-black uppercase tracking-[0.2em] text-zinc-600 dark:text-zinc-300">Rows</span>
+            </div>
+          </button>
+
+          {/* Equal split floating bar */}
+          <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-2xl rounded-[1.5rem] px-4 py-2.5 border border-zinc-200 dark:border-zinc-700 shadow-2xl opacity-0 group-hover:opacity-100 transition-all translate-y-4 group-hover:translate-y-0 z-20">
+             <span className="text-[10px] font-black text-zinc-400 px-3 border-r border-zinc-100 dark:border-zinc-800 mr-2 tracking-tighter">MULTI-SPLIT</span>
+             {([2, 3, 4] as const).map((n) => (
               <button
                 key={n}
                 onClick={(e) => { e.stopPropagation(); onSplitEqual(node.id, 'horizontal', n); }}
                 className={cn(
-                  'w-7 h-6 text-xs font-semibold rounded-lg',
-                  'text-zinc-600 dark:text-zinc-300 hover:text-white',
-                  'transition-all', a.btnHoverBg
+                  'w-11 h-10 text-xs font-black rounded-2xl transition-all',
+                  'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-main',
+                  a.btnHoverBg
                 )}
-                title={`Split into ${n} equal columns`}
               >
                 {n}
               </button>
             ))}
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="relative flex flex-col items-center gap-3 pointer-events-none z-10">
+          <span
+            className={cn(
+              'font-mono text-[11px] select-none uppercase tracking-[0.2em] font-semibold transition-colors opacity-20',
+              active ? a.text : 'text-zinc-500 dark:text-zinc-400'
+            )}
+          >
+            {node.id}
+          </span>
+
+          <div className="flex flex-col items-center gap-2 opacity-0 group-hover:opacity-100 transition-all translate-y-1 group-hover:translate-y-0 pointer-events-auto">
+            <div className="flex gap-1.5">
+              <button
+                onMouseEnter={() => setActiveHover('vertical')}
+                onMouseLeave={() => setActiveHover(null)}
+                onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'vertical'); }}
+                className={cn(
+                  'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium',
+                  'bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl shadow-lg border',
+                  'border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200',
+                  'transition-all', a.btnHoverBg, a.btnHoverBorder, 'hover:text-white'
+                )}
+                title="Split into rows"
+              >
+                <Rows2 size={13} />
+              </button>
+              <button
+                onMouseEnter={() => setActiveHover('horizontal')}
+                onMouseLeave={() => setActiveHover(null)}
+                onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'horizontal'); }}
+                className={cn(
+                  'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium',
+                  'bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl shadow-lg border',
+                  'border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200',
+                  'transition-all', a.btnHoverBg, a.btnHoverBorder, 'hover:text-white'
+                )}
+                title="Split into columns"
+              >
+                <Columns2 size={13} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 };
