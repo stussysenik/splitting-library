@@ -5,7 +5,7 @@ import { SplittingPanel } from './SplittingPanel';
 import { cn } from '../lib/cn';
 import { newPanelId } from '../lib/ids';
 import { snapRatio, type SplitDirection, type SplitPath } from 'core';
-import { Home, Maximize, ZoomIn, ZoomOut, Target } from 'lucide-react';
+import { Home, Maximize, ZoomIn, ZoomOut, Target, Lock, Unlock } from 'lucide-react';
 
 export const WorkspaceCanvas = () => {
   const state = useAppState();
@@ -13,9 +13,10 @@ export const WorkspaceCanvas = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
 
-  // Focus mode locks the perspective to the fitted view — no pan, no zoom drift.
-  // This is the "lock" the user wants: snappy, constrained, can't lose the board.
-  const locked = state.workspaceMode === 'focus';
+  // The camera lock freezes pan + zoom so a board can't be lost. It is an
+  // explicit, user-toggled state (see the lock button below) — independent of
+  // Focus/All, and unlocked by default so the canvas is freely explorable.
+  const locked = state.viewLocked;
 
   const handleWheel = (e: React.WheelEvent) => {
     if (locked) return;
@@ -126,24 +127,49 @@ export const WorkspaceCanvas = () => {
       {/* Rulers */}
       <Rulers pan={pan} zoom={zoom} mousePos={mousePos} />
 
-      {/* Floating zoom/pan controls — hidden when the perspective is locked. */}
-      <div className={cn('absolute bottom-6 right-6 flex-col gap-2 z-[60]', locked ? 'hidden' : 'flex')}>
+      {/* Floating camera controls. Zoom + recenter make no sense while frozen, so
+          they hide when locked — but the lock toggle is ALWAYS present so you can
+          always get back to a freely explorable canvas. */}
+      <div className="absolute bottom-6 right-6 flex flex-col gap-2 z-[60]">
+        {!locked && (
+          <>
+            <div className="flex flex-col gap-1 p-1 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl">
+              <ControlButton onClick={() => dispatch({ type: 'setViewport', patch: { zoom: zoom * 1.2 } })} icon={<ZoomIn size={16} />} title="Zoom In" />
+              <div className="h-px bg-zinc-100 dark:bg-zinc-800 mx-1" />
+              <div className="px-2 py-1 text-[10px] font-bold font-mono text-zinc-400 text-center">
+                {Math.round(zoom * 100)}%
+              </div>
+              <div className="h-px bg-zinc-100 dark:bg-zinc-800 mx-1" />
+              <ControlButton onClick={() => dispatch({ type: 'setViewport', patch: { zoom: zoom / 1.2 } })} icon={<ZoomOut size={16} />} title="Zoom Out" />
+            </div>
+
+            <div className="flex flex-col gap-1 p-1 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl">
+              <ControlButton
+                onClick={() => dispatch({ type: 'resetView' })}
+                icon={<Target size={16} />}
+                title="Recenter (Home)"
+              />
+            </div>
+          </>
+        )}
+
+        {/* Lock / unlock the camera. Tinted when active so the frozen state reads
+            at a glance, and labelled for assistive tech. */}
         <div className="flex flex-col gap-1 p-1 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl">
-          <ControlButton onClick={() => dispatch({ type: 'setViewport', patch: { zoom: zoom * 1.2 } })} icon={<ZoomIn size={16} />} title="Zoom In" />
-          <div className="h-px bg-zinc-100 dark:bg-zinc-800 mx-1" />
-          <div className="px-2 py-1 text-[10px] font-bold font-mono text-zinc-400 text-center">
-            {Math.round(zoom * 100)}%
-          </div>
-          <div className="h-px bg-zinc-100 dark:bg-zinc-800 mx-1" />
-          <ControlButton onClick={() => dispatch({ type: 'setViewport', patch: { zoom: zoom / 1.2 } })} icon={<ZoomOut size={16} />} title="Zoom Out" />
-        </div>
-        
-        <div className="flex flex-col gap-1 p-1 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl">
-          <ControlButton 
-            onClick={() => dispatch({ type: 'resetView' })} 
-            icon={<Target size={16} />} 
-            title="Recenter (Home)" 
-          />
+          <button
+            type="button"
+            onClick={() => dispatch({ type: 'toggleViewLock' })}
+            aria-pressed={locked}
+            title={locked ? 'Unlock camera (pan & zoom)' : 'Lock camera in place'}
+            className={cn(
+              'flex items-center justify-center w-8 h-8 rounded-lg transition-colors',
+              locked
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+            )}
+          >
+            {locked ? <Lock size={16} /> : <Unlock size={16} />}
+          </button>
         </div>
       </div>
 

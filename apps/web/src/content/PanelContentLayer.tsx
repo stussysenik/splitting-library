@@ -62,6 +62,10 @@ const Element = ({ element, panelId, containerRef, isEditing, accent }: ElementP
   const [localText, setLocalText] = useState(element.text || '');
   const inputRef = useRef<HTMLInputElement>(null);
   const isSdf = theme.sdf;
+  // Any element that carries a label can be relabelled in place. Double-clicking
+  // one of these enters edit mode; the inline <input> below renders inside the
+  // element's own chrome so the text never jumps as you type.
+  const editable = element.kind === 'text' || element.kind === 'button' || element.kind === 'input';
 
   useEffect(() => {
     if (isEditing) {
@@ -109,24 +113,29 @@ const Element = ({ element, panelId, containerRef, isEditing, accent }: ElementP
     });
   };
 
+  // Inline label editor — shared by text, button, and input. It mirrors each
+  // kind's alignment so the value sits exactly where the rendered label does.
+  const editor = (extra?: string) => (
+    <input
+      ref={inputRef}
+      className={cn(
+        "w-full h-full bg-transparent outline-none text-main font-medium border-none p-0",
+        extra
+      )}
+      value={localText}
+      onChange={(e) => setLocalText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+        if (e.key === 'Escape') cancel();
+      }}
+    />
+  );
+
   const renderContent = () => {
     switch (element.kind) {
       case 'text':
-        if (isEditing) {
-          return (
-            <input
-              ref={inputRef}
-              className="w-full h-full bg-transparent outline-none text-main font-medium border-none p-0"
-              value={localText}
-              onChange={(e) => setLocalText(e.target.value)}
-              onBlur={commit}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') commit();
-                if (e.key === 'Escape') cancel();
-              }}
-            />
-          );
-        }
+        if (isEditing) return editor();
         return (
           <span className={cn(
             "text-sm font-medium select-none truncate block",
@@ -143,7 +152,7 @@ const Element = ({ element, panelId, containerRef, isEditing, accent }: ElementP
               ? "bg-zinc-950 border-emerald-500/50 text-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.2)]"
               : "bg-white dark:bg-zinc-800 border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300"
           )}>
-            {element.text || 'Button'}
+            {isEditing ? editor("text-center uppercase tracking-wider") : (element.text || 'Button')}
           </div>
         );
       case 'input':
@@ -154,7 +163,7 @@ const Element = ({ element, panelId, containerRef, isEditing, accent }: ElementP
               ? "bg-zinc-950 border-blue-500/50 text-blue-400 shadow-[inset_0_0_10px_rgba(59,130,246,0.1)]"
               : "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 text-zinc-400"
           )}>
-            {element.text || 'Input...'}
+            {isEditing ? editor() : (element.text || 'Input...')}
           </div>
         );
       case 'box':
@@ -211,7 +220,7 @@ const Element = ({ element, panelId, containerRef, isEditing, accent }: ElementP
       }}
       onDoubleClick={(e) => {
         e.stopPropagation();
-        if (element.kind === 'text') {
+        if (editable) {
           dispatch({ type: 'setEditing', id: element.id });
         }
       }}

@@ -64,6 +64,13 @@ export interface AppState {
    * is a simple list/toggle, not a spatial gesture — kept deliberately minimal.
    */
   workspaceMode: 'focus' | 'all';
+  /**
+   * Whether the camera (pan + zoom) is frozen. This is intentionally separate
+   * from `workspaceMode`: locking is about *holding the perspective still* so a
+   * board can't be lost, and applies equally in Focus or All. Defaults to
+   * unlocked so the canvas is freely explorable until the user chooses to pin it.
+   */
+  viewLocked: boolean;
 }
 
 export type Action =
@@ -105,5 +112,6 @@ export type Action =
   | { type: 'setCanvasPreset'; preset: DevicePreset }
   | { type: 'setShowTemplatePicker'; open: boolean }
   | { type: 'setWorkspaceMode'; mode: 'focus' | 'all' }
+  | { type: 'toggleViewLock' }
   | { type: 'resetView' }
   | { type: 'reset' };

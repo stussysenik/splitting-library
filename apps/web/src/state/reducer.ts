@@ -48,6 +48,7 @@ export const initialState: AppState = {
   snapEnabled: true,
   showTemplatePicker: false,
   workspaceMode: 'focus',
+  viewLocked: false,
 };
 
 /** Helper to update the active board's tree. */
@@ -250,6 +251,9 @@ export const reducer = (state: AppState, action: Action): AppState => {
 
     case 'setWorkspaceMode':
       return { ...state, workspaceMode: action.mode };
+
+    case 'toggleViewLock':
+      return { ...state, viewLocked: !state.viewLocked };
 
     case 'resetView':
       return {
