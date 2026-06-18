@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
   Panel,
   Group as PanelGroup,
@@ -8,7 +8,7 @@ import {
 } from 'react-resizable-panels';
 import type { SplitNode, SplitDirection, SplitPath } from 'core';
 import { Rows2, Columns2 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../lib/cn';
 import { freeForm } from './freeform';
 import type { AccentColor } from '../state/types';
@@ -45,13 +45,6 @@ const LeafPanel = ({
   onSplitEqual,
   accent,
 }: SurfaceProps & { node: Extract<SplitNode, { type: 'panel' }> }) => {
-  const active = node.id === activeId;
-  const a = ACCENT_MAP[accent];
-  const isEmpty = !node.content?.length;
-  const [hoverDir, setHoverDir] = useRef<SplitDirection | null>(null).current;
-  // wait, I can't use useRef like that for re-renders. I'll use useState.
-  // Actually, I'll use a local state.
-
   return <LeafPanelContent {...{ node, activeId, onSelect, onSplit, onSplitEqual, accent }} />;
 };
 
@@ -63,8 +56,6 @@ const LeafPanelContent = ({
   onSplitEqual,
   accent,
 }: SurfaceProps & { node: Extract<SplitNode, { type: 'panel' }> }) => {
-  const [hoverDir, setHoverDir] = useRef<SplitDirection | null>(null).current;
-  // I will use useState instead.
   const [activeHover, setActiveHover] = useState<SplitDirection | null>(null);
 
   const active = node.id === activeId;

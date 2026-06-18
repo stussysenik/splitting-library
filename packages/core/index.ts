@@ -397,83 +397,127 @@ export const nearestPanel = (
 
 // ── Spatial Snapping (Phase 3 — PIE) ──────────────────────────────────────
 
+/**
+ * A snappable feature in **world coordinates**. `orientation` names the line's
+ * axis: a `'vertical'` feature is a vertical line (fixed `x`), so it constrains
+ * the *x* coordinate of a snapped point; a `'horizontal'` feature is a
+ * horizontal line (fixed `y`). `pos` is that fixed coordinate in world px.
+ */
 export interface SnapFeature {
   id: string;
   kind: 'edge' | 'center' | 'guide';
   orientation: 'horizontal' | 'vertical';
-  pos: number; // world coordinate
+  pos: number; // world coordinate (px)
 }
 
 /**
- * Extract snappable features from a list of panel rects and ruler guides.
- * Features include panel edges, vertical/horizontal centers, and explicit guides.
+ * Build the snap feature set for one board from its normalized panel rects.
+ *
+ * `panelRects()` returns rectangles in a normalized 0..1 space (resolution
+ * independent). To snap in the shared world canvas we scale each into world px
+ * using the board's pixel `size` and translate by its `origin`. Every panel
+ * contributes four **edges** (left/right vertical, top/bottom horizontal) and
+ * two **centers** (vertical/horizontal). Ruler `guides` are already world-space
+ * and pass through unchanged. Duplicate lines (adjacent panels share an edge)
+ * are collapsed so the feature set stays small (D2 — analytic, not rasterized).
  */
 export const extractFeatures = (
   rects: PanelRect[],
-  guides: { orientation: 'horizontal' | 'vertical'; pos: number }[],
-  boardOrigin: { x: number; y: number }
+  guides: { id?: string; orientation: 'horizontal' | 'vertical'; pos: number }[],
+  boardOrigin: { x: number; y: number },
+  boardSize: { w: number; h: number }
 ): SnapFeature[] => {
+  const seen = new Set<string>();
   const features: SnapFeature[] = [];
 
-  // Ruler guides are already in world space
-  guides.forEach((g, i) => {
-    features.push({
-      id: `guide-${i}`,
-      kind: 'guide',
-      orientation: g.orientation,
-      pos: g.pos,
-    });
+  const push = (
+    id: string,
+    kind: SnapFeature['kind'],
+    orientation: SnapFeature['orientation'],
+    pos: number
+  ) => {
+    // Collapse near-identical lines (shared edges) to one feature. Round to a
+    // hundredth of a px so floating-point drift never duplicates a line.
+    const key = `${orientation}:${Math.round(pos * 100)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    features.push({ id, kind, orientation, pos });
+  };
+
+  // Guides first so a user guide "wins" the id slot on a shared coordinate.
+  guides.forEach((g, i) => push(g.id ?? `guide-${i}`, 'guide', g.orientation, g.pos));
+
+  rects.forEach((r) => {
+    const x0 = boardOrigin.x + r.x * boardSize.w;
+    const x1 = boardOrigin.x + (r.x + r.w) * boardSize.w;
+    const y0 = boardOrigin.y + r.y * boardSize.h;
+    const y1 = boardOrigin.y + (r.y + r.h) * boardSize.h;
+    push(`${r.id}-l`, 'edge', 'vertical', x0);
+    push(`${r.id}-r`, 'edge', 'vertical', x1);
+    push(`${r.id}-t`, 'edge', 'horizontal', y0);
+    push(`${r.id}-b`, 'edge', 'horizontal', y1);
+    push(`${r.id}-cx`, 'center', 'vertical', (x0 + x1) / 2);
+    push(`${r.id}-cy`, 'center', 'horizontal', (y0 + y1) / 2);
   });
 
-  // Panel features need to be shifted by board origin
-  rects.forEach((r) => {
-    const worldX = boardOrigin.x + r.x * 1000; // Assuming normalized 0..1 rects, mapping to world px? 
-    // Wait, panelRects() returns 0..1. We need to multiply by board dimensions.
-    // Let's assume the caller passes the board-relative pixel rects or we pass board dims here.
-  });
-  
   return features;
 };
 
-// Re-thinking: feature extraction should probably take board-relative pixel rects.
-// But let's refine this after seeing how it's used.
+/**
+ * Nearest feature to `point` along one axis. A `'vertical'` query compares the
+ * point's *x* against vertical lines; `'horizontal'` compares *y*. Returns the
+ * matched feature and its absolute world-space distance, or `null` if no
+ * feature exists on that axis. The signed distance field (D2) is sampled here
+ * lazily — no grid is rasterized.
+ */
+export const nearestFeature = (
+  point: { x: number; y: number },
+  features: SnapFeature[],
+  orientation: 'horizontal' | 'vertical'
+): { feature: SnapFeature; distance: number } | null => {
+  const v = orientation === 'vertical' ? point.x : point.y;
+  let best: SnapFeature | null = null;
+  let bestDist = Infinity;
+  for (const f of features) {
+    if (f.orientation !== orientation) continue;
+    const d = Math.abs(v - f.pos);
+    if (d < bestDist) {
+      bestDist = d;
+      best = f;
+    }
+  }
+  return best ? { feature: best, distance: bestDist } : null;
+};
 
 /**
- * Snap a world `point` to the nearest feature within `tolPx`.
- * Returns the snapped point and the matched features for rendering guides.
+ * Snap a world `point` to the nearest features within a **screen-space**
+ * tolerance. Tolerance is given in screen px and divided by `zoom` (D3) so
+ * magnetism feels constant to the hand at any zoom: at 200% zoom the world-space
+ * pull radius halves, at 50% it doubles. Each axis snaps independently, so a
+ * point can latch onto a vertical guide and a horizontal edge at once. Returns
+ * the snapped point and the matched features (to draw alignment guides).
  */
 export const snapPoint = (
   point: { x: number; y: number },
   features: SnapFeature[],
-  tolPx: number
+  tolPx: number,
+  zoom: number = 1
 ): { x: number; y: number; matched: SnapFeature[] } => {
-  let snappedX = point.x;
-  let snappedY = point.y;
+  const worldTol = tolPx / zoom;
   const matched: SnapFeature[] = [];
+  let x = point.x;
+  let y = point.y;
 
-  let minDX = tolPx;
-  let minDY = tolPx;
-
-  for (const f of features) {
-    if (f.orientation === 'vertical') {
-      const d = Math.abs(point.x - f.pos);
-      if (d < minDX) {
-        minDX = d;
-        snappedX = f.pos;
-        matched.push(f);
-      }
-    } else {
-      const d = Math.abs(point.y - f.pos);
-      if (d < minDY) {
-        minDY = d;
-        snappedY = f.pos;
-        matched.push(f);
-      }
-    }
+  const v = nearestFeature(point, features, 'vertical');
+  if (v && v.distance <= worldTol) {
+    x = v.feature.pos;
+    matched.push(v.feature);
+  }
+  const h = nearestFeature(point, features, 'horizontal');
+  if (h && h.distance <= worldTol) {
+    y = h.feature.pos;
+    matched.push(h.feature);
   }
 
-  return { x: snappedX, y: snappedY, matched: matched.filter(m => 
-    (m.orientation === 'vertical' && m.pos === snappedX) || 
-    (m.orientation === 'horizontal' && m.pos === snappedY)
-  )};
+  return { x, y, matched };
 };

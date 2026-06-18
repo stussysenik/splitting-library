@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import type { PanelNode, PanelElement } from 'core';
-import { motion, useMotionValue } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../lib/cn';
 import { dispatch, getState, useAppState } from '../state/store';
 import { ACCENT_MAP } from '../theme/accentConfig';
@@ -11,8 +11,10 @@ interface PanelContentLayerProps {
 
 export const PanelContentLayer = ({ panel }: PanelContentLayerProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { activeId, editingId, theme } = useAppState();
-  const isActive = panel.id === activeId;
+  const { selection, editingId, theme } = useAppState();
+  // The active panel is the head of the current selection (B.1 — was reading a
+  // non-existent `state.activeId`, so selection styling was silently dead).
+  const isActive = selection.scope === 'panel' && panel.id === selection.ids[0];
   const a = ACCENT_MAP[theme.accent];
 
   const handlePointerDown = (e: React.PointerEvent) => {
@@ -24,7 +26,11 @@ export const PanelContentLayer = ({ panel }: PanelContentLayerProps) => {
   return (
     <div
       ref={containerRef}
-      className="absolute inset-0 overflow-hidden pointer-events-auto"
+      data-active={isActive || undefined}
+      className={cn(
+        'absolute inset-0 overflow-hidden pointer-events-auto transition-shadow',
+        isActive && cn('ring-2 ring-inset', a.ring),
+      )}
       onPointerDown={handlePointerDown}
     >
       {panel.content?.map((el) => (

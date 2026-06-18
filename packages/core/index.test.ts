@@ -12,6 +12,9 @@ import {
   panelIds,
   panelRects,
   nearestPanel,
+  extractFeatures,
+  nearestFeature,
+  snapPoint,
   DEFAULT_SNAP_TOLERANCE,
   type SplitNode,
   type PanelElement,
@@ -251,5 +254,96 @@ describe('JSON round-trip', () => {
     const round = JSON.parse(JSON.stringify(t)) as SplitNode;
     expect(round).toEqual(t);
     expect(findPanel(round, 'A')?.content).toEqual([el('e1')]);
+  });
+});
+
+// ── Spatial snapping (B.2 / B.3) ────────────────────────────────────────────
+
+describe('extractFeatures', () => {
+  const find = (fs: ReturnType<typeof extractFeatures>, o: 'vertical' | 'horizontal') =>
+    fs.filter((f) => f.orientation === o).map((f) => f.pos).sort((a, b) => a - b);
+
+  test('single panel at real board dimensions yields edges + centers', () => {
+    const rects = panelRects(leaf('A')); // one rect {0,0,1,1}
+    const fs = extractFeatures(rects, [], { x: 0, y: 0 }, { w: 1000, h: 800 });
+    // vertical lines: left 0, center 500, right 1000
+    expect(find(fs, 'vertical')).toEqual([0, 500, 1000]);
+    // horizontal lines: top 0, center 400, bottom 800
+    expect(find(fs, 'horizontal')).toEqual([0, 400, 800]);
+    expect(fs.find((f) => f.kind === 'center' && f.pos === 500)).toBeTruthy();
+  });
+
+  test('board origin offsets every feature into world space', () => {
+    const rects = panelRects(leaf('A'));
+    const fs = extractFeatures(rects, [], { x: 2000, y: 100 }, { w: 1000, h: 800 });
+    expect(find(fs, 'vertical')).toEqual([2000, 2500, 3000]);
+    expect(find(fs, 'horizontal')).toEqual([100, 500, 900]);
+  });
+
+  test('a 50/50 horizontal split shares the middle edge (deduped) at 500', () => {
+    const tree = split(leaf('A'), 'A', 'horizontal', 'B'); // ratio 0.5
+    const fs = extractFeatures(panelRects(tree), [], { x: 0, y: 0 }, { w: 1000, h: 800 });
+    const verticals = find(fs, 'vertical');
+    // A: 0,250,500 · B: 500,750,1000 — shared 500 collapses to one
+    expect(verticals).toEqual([0, 250, 500, 750, 1000]);
+  });
+
+  test('ruler guides are included as world-space features', () => {
+    const fs = extractFeatures(
+      [],
+      [{ id: 'g1', orientation: 'vertical', pos: 333 }],
+      { x: 0, y: 0 },
+      { w: 1000, h: 800 }
+    );
+    expect(fs).toHaveLength(1);
+    expect(fs[0]).toMatchObject({ kind: 'guide', orientation: 'vertical', pos: 333 });
+  });
+});
+
+describe('nearestFeature', () => {
+  const fs = extractFeatures(panelRects(leaf('A')), [], { x: 0, y: 0 }, { w: 1000, h: 800 });
+
+  test('finds the closest vertical line by x distance', () => {
+    const r = nearestFeature({ x: 470, y: 0 }, fs, 'vertical');
+    expect(r?.feature.pos).toBe(500);
+    expect(r?.distance).toBe(30);
+  });
+
+  test('axis is independent — horizontal query ignores vertical lines', () => {
+    const r = nearestFeature({ x: 470, y: 410 }, fs, 'horizontal');
+    expect(r?.feature.pos).toBe(400);
+    expect(r?.distance).toBe(10);
+  });
+
+  test('returns null when no feature exists on the axis', () => {
+    expect(nearestFeature({ x: 0, y: 0 }, [], 'vertical')).toBeNull();
+  });
+});
+
+describe('snapPoint', () => {
+  const fs = extractFeatures(panelRects(leaf('A')), [], { x: 0, y: 0 }, { w: 1000, h: 800 });
+
+  test('snaps both axes to nearest features within tolerance', () => {
+    const r = snapPoint({ x: 492, y: 406 }, fs, 10);
+    expect(r.x).toBe(500);
+    expect(r.y).toBe(400);
+    expect(r.matched).toHaveLength(2);
+  });
+
+  test('leaves a coordinate untouched when outside tolerance', () => {
+    const r = snapPoint({ x: 480, y: 400 }, fs, 10); // 20px from center 500
+    expect(r.x).toBe(480); // not snapped
+    expect(r.y).toBe(400); // snapped exactly
+    expect(r.matched).toHaveLength(1);
+  });
+
+  test('tolerance is screen-space: divided by zoom (D3)', () => {
+    const p = { x: 485, y: 0 }; // 15px from center 500
+    // At 100% zoom, 10px tolerance < 15px gap → no snap.
+    expect(snapPoint(p, fs, 10, 1).x).toBe(485);
+    // At 50% zoom, world tolerance doubles to 20px > 15px gap → snaps.
+    expect(snapPoint(p, fs, 10, 0.5).x).toBe(500);
+    // At 200% zoom, world tolerance halves to 5px < 15px gap → no snap.
+    expect(snapPoint(p, fs, 10, 2).x).toBe(485);
   });
 });

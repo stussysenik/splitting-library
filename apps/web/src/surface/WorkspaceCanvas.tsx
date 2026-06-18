@@ -4,7 +4,7 @@ import { useAppState, dispatch, getState } from '../state/store';
 import { SplittingPanel } from './SplittingPanel';
 import { cn } from '../lib/cn';
 import { newPanelId } from '../lib/ids';
-import type { SplitDirection, SplitPath } from 'core';
+import { snapRatio, type SplitDirection, type SplitPath } from 'core';
 import { Home, Maximize, ZoomIn, ZoomOut, Target } from 'lucide-react';
 
 export const WorkspaceCanvas = () => {
@@ -49,7 +49,7 @@ export const WorkspaceCanvas = () => {
 
   const commitRatio = (path: SplitPath, raw: number, freeForm: boolean): number => {
     const { snapEnabled, snapSet } = getState();
-    const ratio = !freeForm && snapEnabled ? import('core').snapRatio(raw, snapSet) : raw;
+    const ratio = !freeForm && snapEnabled ? snapRatio(raw, snapSet) : raw;
     dispatch({ type: 'setRatioAt', path, ratio });
     return ratio;
   };

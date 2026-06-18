@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Target } from 'lucide-react';
 import { useAppState, appState$ } from './state/store';
 import { useApplyTheme } from './theme/applyTheme';
 import { useShortcuts } from './shortcuts/useShortcuts';

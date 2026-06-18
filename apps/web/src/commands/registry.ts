@@ -86,7 +86,7 @@ export const commands: Command[] = [
       const elId = newElementId();
       dispatch({
         type: 'addElement',
-        panelId: state.activeId,
+        panelId: state.selection.ids[0],
         element: {
           id: elId,
           kind: 'text',
@@ -107,7 +107,7 @@ export const commands: Command[] = [
     run: ({ state, dispatch }) =>
       dispatch({
         type: 'addElement',
-        panelId: state.activeId,
+        panelId: state.selection.ids[0],
         element: {
           id: newElementId(),
           kind: 'button',
@@ -126,7 +126,7 @@ export const commands: Command[] = [
     run: ({ state, dispatch }) =>
       dispatch({
         type: 'addElement',
-        panelId: state.activeId,
+        panelId: state.selection.ids[0],
         element: {
           id: newElementId(),
           kind: 'input',
@@ -145,7 +145,7 @@ export const commands: Command[] = [
     run: ({ state, dispatch }) =>
       dispatch({
         type: 'addElement',
-        panelId: state.activeId,
+        panelId: state.selection.ids[0],
         element: {
           id: newElementId(),
           kind: 'box',
@@ -162,7 +162,7 @@ export const commands: Command[] = [
     run: ({ state, dispatch }) =>
       dispatch({
         type: 'addElement',
-        panelId: state.activeId,
+        panelId: state.selection.ids[0],
         element: {
           id: newElementId(),
           kind: 'divider',
@@ -179,7 +179,7 @@ export const commands: Command[] = [
     shortcut: 'Backspace',
     run: ({ state, dispatch }) => {
       if (state.editingId) {
-        dispatch({ type: 'removeElement', panelId: state.activeId, elementId: state.editingId });
+        dispatch({ type: 'removeElement', panelId: state.selection.ids[0], elementId: state.editingId });
       }
     },
   },
@@ -215,7 +215,7 @@ export const commands: Command[] = [
     group: 'Split',
     shortcut: 'v',
     run: ({ state, dispatch }) =>
-      dispatch({ type: 'split', id: state.activeId, dir: 'vertical', newId: newPanelId() }),
+      dispatch({ type: 'split', id: state.selection.ids[0], dir: 'vertical', newId: newPanelId() }),
   },
   {
     id: 'split.horizontal',
@@ -224,7 +224,7 @@ export const commands: Command[] = [
     group: 'Split',
     shortcut: 'h',
     run: ({ state, dispatch }) =>
-      dispatch({ type: 'split', id: state.activeId, dir: 'horizontal', newId: newPanelId() }),
+      dispatch({ type: 'split', id: state.selection.ids[0], dir: 'horizontal', newId: newPanelId() }),
   },
   {
     id: 'split.halves',
@@ -233,7 +233,7 @@ export const commands: Command[] = [
     group: 'Split',
     shortcut: '⌘2',
     run: ({ state, dispatch }) =>
-      dispatch({ type: 'splitEqual', id: state.activeId, dir: 'vertical', n: 2 }),
+      dispatch({ type: 'splitEqual', id: state.selection.ids[0], dir: 'vertical', n: 2 }),
   },
   {
     id: 'split.thirds',
@@ -242,7 +242,7 @@ export const commands: Command[] = [
     group: 'Split',
     shortcut: '⌘3',
     run: ({ state, dispatch }) =>
-      dispatch({ type: 'splitEqual', id: state.activeId, dir: 'vertical', n: 3 }),
+      dispatch({ type: 'splitEqual', id: state.selection.ids[0], dir: 'vertical', n: 3 }),
   },
   {
     id: 'split.quarters',
@@ -251,7 +251,7 @@ export const commands: Command[] = [
     group: 'Split',
     shortcut: '⌘4',
     run: ({ state, dispatch }) =>
-      dispatch({ type: 'splitEqual', id: state.activeId, dir: 'vertical', n: 4 }),
+      dispatch({ type: 'splitEqual', id: state.selection.ids[0], dir: 'vertical', n: 4 }),
   },
   {
     id: 'canvas.fit',

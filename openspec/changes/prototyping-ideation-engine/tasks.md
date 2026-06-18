@@ -6,11 +6,11 @@ Phases are ordered by dependency and executed top-to-bottom (full plan, no slici
 
 ## B. Bug fixes + honest baseline (do first — unblocks trust)
 
-- [ ] B.1 Fix `content/PanelContentLayer.tsx` reading non-existent `activeId`; derive selection from `selection.ids[0]`; restore element selection styling
-- [ ] B.2 Finish `packages/core` `extractFeatures()` (scale normalized `panelRects()` by board dimensions; emit panel edges/centers, gridlines, peer-element bounds); make `nearestFeature`/`snapPoint` operate on the real feature set
-- [ ] B.3 `bun test` core: `extractFeatures` at real dimensions, `nearestFeature` distances, `snapPoint` tolerance/zoom scaling, guide-as-feature inclusion
-- [ ] B.4 Resolve the static-vs-dynamic `core` import warning (`WorkspaceCanvas` dynamic + `reducer` static → one strategy)
-- [ ] B.5 Verify: builds clean; studio renders/splits identically; JSON round-trip intact; element selection visibly works
+- [x] B.1 Fix dead `activeId` reads — derived selection from `selection.ids[0]`. Audit understated scope: `state.activeId` (absent from `AppState`) was read in **11 places** in `commands/registry.ts` (all splits + content adds + delete) plus `PanelContentLayer`, so every palette/inspector menu command silently dispatched with `undefined`. Fixed all; restored element/panel selection styling (now applies `a.ring`).
+- [x] B.2 Finished `packages/core` snapping: `extractFeatures()` scales normalized `panelRects()` by board `size` + `origin` into world px, emits panel edges + centers (+ guides), dedupes shared lines; added `nearestFeature()`; rewrote `snapPoint()` (fixed buggy matched-filter, added zoom-scaled screen-space tolerance D3). Also fixed a runtime bug: `WorkspaceCanvas` called `import('core').snapRatio(...)` on a Promise.
+- [x] B.3 `bun test` core — 10 new tests (39 total pass): `extractFeatures` at real dims + origin offset + shared-edge dedup + guide inclusion; `nearestFeature` distances/axis-independence/null; `snapPoint` tolerance + zoom scaling (50%/100%/200%).
+- [x] B.4 Resolved static-vs-dynamic `core` import — `WorkspaceCanvas` now imports `snapRatio` statically; no dynamic `import('core')` remains (the leftover in `TemplatePicker` is a type-only inline import).
+- [x] B.5 Verified live (Chrome DevTools): build clean, 39/39 core tests pass, studio renders, rulers + inspector render, **Split Cols menu-item now mutates the board** (was a silent no-op), console error-free. Also fixed three latent missing-import crashes surfaced in the running app: `useState`/`AnimatePresence` (SplittingPanel), `AnimatePresence` (PanelContentLayer), a dead `useRef`-as-`useState` destructure (LeafPanel, crashed the whole app), and `Target` icon (App.tsx, crashed under SDF mode).
 
 ## 0. Foundations — state migration + core geometry
 
