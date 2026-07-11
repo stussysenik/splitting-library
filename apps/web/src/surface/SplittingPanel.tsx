@@ -6,8 +6,8 @@ import {
   type GroupImperativeHandle,
   type Layout,
 } from 'react-resizable-panels';
-import type { SplitNode, SplitDirection, SplitPath } from 'core';
-import { Rows2, Columns2, Type, Image as ImageIcon } from 'lucide-react';
+import type { SplitNode, SplitDirection, SplitPath, ElementKind } from 'core';
+import { Rows2, Columns2, Type, Image as ImageIcon, RectangleHorizontal, TextCursorInput, Square, Minus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../lib/cn';
 import { dispatch } from '../state/store';
@@ -50,6 +50,90 @@ const LeafPanel = ({
 }: SurfaceProps & { node: Extract<SplitNode, { type: 'panel' }> }) => {
   return <LeafPanelContent {...{ node, activeId, onSelect, onSplit, onSplitEqual, accent }} />;
 };
+
+// Per-kind starting geometry. Position is added at insert time so repeated
+// drops stagger instead of stacking. `image` is handled separately (file pick).
+const ELEMENT_DEFAULTS: Record<Exclude<ElementKind, 'image'>, { size: { w: number; h: number }; text?: string }> = {
+  text: { size: { w: 140, h: 32 }, text: 'New text' },
+  button: { size: { w: 120, h: 40 }, text: 'Button' },
+  input: { size: { w: 180, h: 40 }, text: 'Input…' },
+  box: { size: { w: 120, h: 120 } },
+  divider: { size: { w: 180, h: 12 } },
+};
+
+/**
+ * Drop a new element of `kind` into a panel. Repeated inserts are nudged down
+ * and to the right (`count`) so they never land exactly on top of each other,
+ * and text-bearing kinds open straight into edit mode so you can type at once.
+ */
+const addElementOfKind = (panelId: string, kind: ElementKind, count: number) => {
+  if (kind === 'image') {
+    pickImage(panelId);
+    return;
+  }
+  const id = newElementId();
+  const offset = (count % 6) * 4;
+  const { size, text } = ELEMENT_DEFAULTS[kind];
+  dispatch({
+    type: 'addElement',
+    panelId,
+    element: { id, kind, pos: { x: 8 + offset, y: 8 + offset }, size, text },
+  });
+  if (kind === 'text' || kind === 'button' || kind === 'input') {
+    dispatch({ type: 'setEditing', id });
+  }
+};
+
+// The full element palette — every kind, always offered, in empty *and* filled
+// (including deeply nested) panels so a section is never "done" being composed.
+const ADD_TOOLS: { kind: ElementKind; title: string; icon: React.ReactNode }[] = [
+  { kind: 'text', title: 'Add text', icon: <Type size={15} /> },
+  { kind: 'button', title: 'Add button', icon: <RectangleHorizontal size={15} /> },
+  { kind: 'input', title: 'Add input', icon: <TextCursorInput size={15} /> },
+  { kind: 'box', title: 'Add box', icon: <Square size={15} /> },
+  { kind: 'divider', title: 'Add divider', icon: <Minus size={15} /> },
+  { kind: 'image', title: 'Add image', icon: <ImageIcon size={15} /> },
+];
+
+/**
+ * Shared panel toolbar: split this cell, then a full element palette. Rendered
+ * for every leaf — the only difference between an empty and a filled panel is
+ * placement (centered vs. pinned to the top edge so it never hides content).
+ */
+const PanelToolbar = ({
+  panelId,
+  count,
+  onSplit,
+  setActiveHover,
+}: {
+  panelId: string;
+  count: number;
+  onSplit: (id: string, dir: SplitDirection) => void;
+  setActiveHover: (dir: SplitDirection | null) => void;
+}) => (
+  <div className="flex items-center gap-0.5 p-1 rounded-xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-zinc-200 dark:border-zinc-700 shadow-lg">
+    <CellTool
+      title="Split into columns"
+      onClick={(e) => { e.stopPropagation(); onSplit(panelId, 'horizontal'); }}
+      onMouseEnter={() => setActiveHover('horizontal')}
+      onMouseLeave={() => setActiveHover(null)}
+    ><Columns2 size={15} /></CellTool>
+    <CellTool
+      title="Split into rows"
+      onClick={(e) => { e.stopPropagation(); onSplit(panelId, 'vertical'); }}
+      onMouseEnter={() => setActiveHover('vertical')}
+      onMouseLeave={() => setActiveHover(null)}
+    ><Rows2 size={15} /></CellTool>
+    <div className="w-px h-5 bg-zinc-200 dark:bg-zinc-700 mx-0.5" />
+    {ADD_TOOLS.map((t) => (
+      <CellTool
+        key={t.kind}
+        title={t.title}
+        onClick={(e) => { e.stopPropagation(); addElementOfKind(panelId, t.kind, count); }}
+      >{t.icon}</CellTool>
+    ))}
+  </div>
+);
 
 const LeafPanelContent = ({
   node,
@@ -106,86 +190,46 @@ const LeafPanelContent = ({
         )}
       </AnimatePresence>
 
-      {/* Deterministic Split Interface (The Act) */}
-      {isEmpty ? (
-        <div className="absolute inset-0 flex items-center justify-center z-10">
-          {/* Clean empty cell: subtle id, with a compact toolbar that appears on
-              hover (desktop) or when the cell is active (tap — mobile). */}
-          <span className={cn(
-            'absolute font-mono text-[11px] select-none uppercase tracking-[0.2em] font-semibold opacity-20 pointer-events-none',
-            active ? a.text : 'text-zinc-500 dark:text-zinc-400'
-          )}>
-            {node.id}
-          </span>
-          <div className={cn(
-            'flex items-center gap-0.5 p-1 rounded-xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-zinc-200 dark:border-zinc-700 shadow-lg transition-opacity',
-            active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-          )}>
-            <CellTool title="Split into columns" onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'horizontal'); }}><Columns2 size={15} /></CellTool>
-            <CellTool title="Split into rows" onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'vertical'); }}><Rows2 size={15} /></CellTool>
-            <div className="w-px h-5 bg-zinc-200 dark:bg-zinc-700 mx-0.5" />
-            <CellTool title="Add text" onClick={(e) => {
-              e.stopPropagation();
-              const id = newElementId();
-              dispatch({ type: 'addElement', panelId: node.id, element: { id, kind: 'text', pos: { x: 12, y: 12 }, size: { w: 140, h: 32 }, text: 'New text' } });
-              dispatch({ type: 'setEditing', id });
-            }}><Type size={15} /></CellTool>
-            <CellTool title="Add image" onClick={(e) => { e.stopPropagation(); pickImage(node.id); }}><ImageIcon size={15} /></CellTool>
-          </div>
-        </div>
-      ) : (
-        <div className="relative flex flex-col items-center gap-3 pointer-events-none z-10">
-          <span
-            className={cn(
-              'font-mono text-[11px] select-none uppercase tracking-[0.2em] font-semibold transition-colors opacity-20',
-              active ? a.text : 'text-zinc-500 dark:text-zinc-400'
-            )}
-          >
-            {node.id}
-          </span>
+      {/* Faint panel id, always centered and behind the content. */}
+      <span className={cn(
+        'absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 font-mono text-[11px] select-none uppercase tracking-[0.2em] font-semibold opacity-20 pointer-events-none z-0',
+        active ? a.text : 'text-zinc-500 dark:text-zinc-400'
+      )}>
+        {node.id}
+      </span>
 
-          <div className="flex flex-col items-center gap-2 opacity-0 group-hover:opacity-100 transition-all translate-y-1 group-hover:translate-y-0 pointer-events-auto">
-            <div className="flex gap-1.5">
-              <button
-                onMouseEnter={() => setActiveHover('vertical')}
-                onMouseLeave={() => setActiveHover(null)}
-                onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'vertical'); }}
-                className={cn(
-                  'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium',
-                  'bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl shadow-lg border',
-                  'border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200',
-                  'transition-all', a.btnHoverBg, a.btnHoverBorder, 'hover:text-white'
-                )}
-                title="Split into rows"
-              >
-                <Rows2 size={13} />
-              </button>
-              <button
-                onMouseEnter={() => setActiveHover('horizontal')}
-                onMouseLeave={() => setActiveHover(null)}
-                onClick={(e) => { e.stopPropagation(); onSplit(node.id, 'horizontal'); }}
-                className={cn(
-                  'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium',
-                  'bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl shadow-lg border',
-                  'border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200',
-                  'transition-all', a.btnHoverBg, a.btnHoverBorder, 'hover:text-white'
-                )}
-                title="Split into columns"
-              >
-                <Columns2 size={13} />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Split + full element palette. Centered in an empty cell; pinned to the
+          top edge once there's content so it never sits on top of your elements.
+          Always reachable on hover (or while active, for touch) — that's what
+          lets you keep adding to nested, already-filled panels. */}
+      <div className={cn(
+        'absolute z-20 flex justify-center transition-opacity',
+        isEmpty ? 'inset-0 items-center' : 'top-2 inset-x-0 items-start',
+        active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+      )}>
+        <PanelToolbar
+          panelId={node.id}
+          count={node.content?.length ?? 0}
+          onSplit={onSplit}
+          setActiveHover={setActiveHover}
+        />
+      </div>
     </motion.div>
   );
 };
 
 /** Compact, legible tool button for the empty-cell toolbar. */
-const CellTool = ({ title, onClick, children }: { title: string; onClick: (e: React.MouseEvent) => void; children: React.ReactNode }) => (
+const CellTool = ({ title, onClick, onMouseEnter, onMouseLeave, children }: {
+  title: string;
+  onClick: (e: React.MouseEvent) => void;
+  onMouseEnter?: () => void;
+  onMouseLeave?: () => void;
+  children: React.ReactNode;
+}) => (
   <button
     onClick={onClick}
+    onMouseEnter={onMouseEnter}
+    onMouseLeave={onMouseLeave}
     title={title}
     aria-label={title}
     className="p-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-blue-600 hover:text-white transition-colors"
